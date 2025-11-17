@@ -311,3 +311,24 @@ def manual_delete_execute(request, pk):
         'manual': manual
     }
     return render(request, 'manual/manual_confirm_delete_final.html', context)
+def user_profile_detail(request, pk):
+    # URLのpkを使って、対象のユーザーを取得
+    target_user = get_object_or_404(User, pk=pk)
+    
+    # ユーザーに紐づくプロフィールを取得。なければ作成する。
+    profile, created = UserProfile.objects.get_or_create(user=target_user)
+
+    if request.method == 'POST':
+        # 上司メモのフォームが送信された場合
+        memo_text = request.POST.get('boss_memo')
+        profile.boss_memo = memo_text
+        profile.save()
+        messages.success(request, 'メモを保存しました。')
+        # 同じページにリダイレクトして、多重投稿を防ぐ
+        return redirect('user_profile_detail', pk=target_user.pk)
+
+    context = {
+        'target_user': target_user,
+        'profile': profile,
+    }
+    return render(request, 'tasks/user_profile_detail.html', context)

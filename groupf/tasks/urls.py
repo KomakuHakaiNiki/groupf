@@ -39,5 +39,6 @@ urlpatterns = [
     path('manuals/delete/preview/<int:pk>/', views.manual_delete_preview, name='manual_delete_preview'),
     # 画面4: 最終確認と削除実行ページのURL
     path('manuals/delete/execute/<int:pk>/', views.manual_delete_execute, name='manual_delete_execute'),
-    
+    path('profile/<int:pk>/', views.user_profile_detail, name='user_profile_detail'),
+
 ]
