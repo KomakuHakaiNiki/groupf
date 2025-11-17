@@ -332,3 +332,5 @@ def user_profile_detail(request, pk):
         'profile': profile,
     }
     return render(request, 'tasks/user_profile_detail.html', context)
+    
+
