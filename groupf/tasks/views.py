@@ -3,6 +3,8 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
 from django.conf import settings # settings.pyからAPIキーを読み込む
+from django.shortcuts import render, redirect, get_object_or_404 # get_object_or_404をインポート
+from .models import Task, Tag, Manual
 # import google.generativeai as genai # Gemini SDKをインポート
 
 # from .forms import TaskRegisterForm # 作成したフォームをインポート
@@ -261,3 +263,51 @@ def manual_create_view(request):
         description = request.POST.get('manual_description')
         return redirect('manual_list') # 'manual_list'はマニュアル一覧ページのURL名と仮定
     return render(request, 'manual/manual_create.html')
+
+def manual_detail(request, pk):
+    # URLのpkを使って、特定のマニュアルを1件取得
+    # もし存在しないIDが指定された場合は404エラーを返す
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    context = {
+        'manual': manual,
+        'page_title': manual.title, # ヘッダー等で使う場合
+    }
+    return render(request, 'manual/manual_detail.html', context)
+def manual_delete_select_list(request):
+    # 検索機能は、必要であれば通常の manual_list ビューからコピーできます
+    query = request.GET.get('q')
+    if query:
+        manuals = Manual.objects.filter(title__icontains=query)
+    else:
+        manuals = Manual.objects.all()
+    
+    context = {
+        'manuals': manuals,
+    }
+    return render(request, 'manual/manual_delete_select_list.html', context)
+
+# 【画面3用ビュー】削除前の詳細確認
+def manual_delete_preview(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    context = {
+        'manual': manual
+    }
+    return render(request, 'manual/manual_delete_preview.html', context)
+
+# 【画面4用ビュー】最終確認と削除実行
+def manual_delete_execute(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    if request.method == 'POST':
+        # フォームが送信されたら（最終確認で「削除」が押されたら）
+        manual_title = manual.title # 削除前にタイトルを保存
+        manual.delete()
+        messages.success(request, f'マニュアル「{manual_title}」を削除しました。')
+        return redirect('manual_delete_select_list') # 削除後は一覧ページに戻る
+    
+    # GETリクエストの場合（詳細確認から遷移してきた場合）は最終確認ページを表示
+    context = {
+        'manual': manual
+    }
+    return render(request, 'manual/manual_confirm_delete_final.html', context)

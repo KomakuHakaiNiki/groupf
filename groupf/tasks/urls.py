@@ -28,4 +28,16 @@ urlpatterns = [
     path('interview-advice/', views.interview_advice_menu_page, name='interview_advice_menu_page'),
     path('manuals/approval/', views.manual_approval_list, name='manual_approval_list'), 
     path('manuals/create/', views.manual_create_view, name='manual_create_view'),
+    path('manuals/detail/<int:pk>/', views.manual_detail, name='manual_detail'),
+    
+    path('interview-request/', views.interview_request_page, name='interview_request_page'),
+    # 画面2: 削除対象を選ぶマニュアル一覧ページのURL
+    path('manuals/delete/select/', views.manual_delete_select_list, name='manual_delete_select_list'),
+    
+    # 画面3: 削除前の詳細確認ページのURL
+    path('manuals/delete/preview/<int:pk>/', views.manual_delete_preview, name='manual_delete_preview'),
+    path('manuals/delete/preview/<int:pk>/', views.manual_delete_preview, name='manual_delete_preview'),
+    # 画面4: 最終確認と削除実行ページのURL
+    path('manuals/delete/execute/<int:pk>/', views.manual_delete_execute, name='manual_delete_execute'),
+    
 ]
