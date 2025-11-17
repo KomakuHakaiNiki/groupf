@@ -1,4 +1,9 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block head %}
+    <link rel="stylesheet" href="{% static 'css/your_style_file.css' %}">
+{% endblock %}
 
 {% block title %}面談日程{% endblock %}
 
@@ -13,7 +18,8 @@
             <label for="interviewee">面談相手を選択</label>
             <div class="input-with-button">
                 <div class="search-input-wrapper">
-                    <!-- <i class="fas fa-search search-icon"></i> -->
+                    <!-- ★★★ ここのコメントを解除します ★★★ -->
+                    <i class="fas fa-search search-icon"></i>
                     <input type="text" id="interviewee" name="interviewee" placeholder="氏名や部署で検索...">
                 </div>
                 <button type="button" class="btn-search">検索</button>
@@ -37,6 +43,5 @@
         <div class="submit-button-container">
             <button type="submit" class="submit-btn">面談の依頼を出す</button>
         </div>
-    </form>
-</section>
+    </form></section>
 {% endblock %}
