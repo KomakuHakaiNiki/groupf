@@ -1,6 +1,6 @@
 # tasks/admin.py (例)
 from django.contrib import admin
-from .models import Task, Tag #,Project  Tagもインポート
+from .models import Task, Tag  #, Project Tagもインポート
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):

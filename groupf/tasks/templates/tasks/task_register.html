@@ -1,172 +1,318 @@
+{# groupf/tasks/templates/tasks/task_register.html #}
 {% extends 'base.html' %}
-{% load static %} {# staticファイルを読み込むために必要 (もしJS/CSSをstaticに置くなら) #}
+{% load static %}
 
 {% block title %}タスク登録 - プロジェクト管理{% endblock %}
 
 {% block extra_css %}
 <style>
-    /* ページのタイトル部分のスタイル */
-    .section-title {
-        font-size: 2.2rem;
-        font-weight: 700;
-        color: #343a40;
-        margin-bottom: 2.5rem;
-        text-align: center;
-    }
-    /* カードの一般的なスタイル */
-    .content-card {
+    /* フォーム全体のカードスタイル */
+    .form-card {
         background-color: #ffffff;
-        border-radius: 12px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-        padding: 2.5rem;
-    }
-    /* 音声入力ボタンのスタイル */
-    .microphone-button {
         border: none;
-        background-color: #e9ecef; /* 少しグレー系の背景 */
-        color: #6c757d;
-        transition: background-color 0.2s ease, color 0.2s ease;
+        border-radius: 1rem; /* 角丸を少し大きく */
+        box-shadow: 0 10px 25px rgba(0,0,0,0.05); /* 柔らかく深い影 */
+        overflow: hidden; /* 子要素のはみ出し防止 */
     }
-    .microphone-button:hover {
-        background-color: #dee2e6;
-        color: #495057;
-    }
-    /* メッセージのスタイル (django.contrib.messages用) */
-    .alert-message {
-        position: fixed;
-        top: 70px; /* ナビバーの下に表示 */
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 1050;
-        width: auto;
-        min-width: 300px;
-        max-width: 90%;
-        padding: 1rem 1.5rem;
-        border-radius: 0.5rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    
+    .form-header {
+        background-color: #f8f9fa;
+        padding: 2rem;
         text-align: center;
-        opacity: 0; /* 最初は非表示 */
-        animation: fadeInOut 5s forwards; /* 5秒で表示・消去 */
+        border-bottom: 1px solid #eaeaea;
     }
-    @keyframes fadeInOut {
-        0% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
-        10% { opacity: 1; transform: translateX(-50%) translateY(0); }
-        90% { opacity: 1; transform: translateX(-50%) translateY(0); }
-        100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+
+    .form-header h2 {
+        margin: 0;
+        font-weight: 700;
+        color: #333;
+        letter-spacing: 0.5px;
+    }
+
+    .form-body {
+        padding: 3rem 2.5rem;
+    }
+
+    /* 入力フィールドのカスタマイズ */
+    .form-control, .form-select {
+        border-radius: 0.5rem;
+        border: 1px solid #ced4da;
+        padding: 0.75rem 1rem;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-control:focus, .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+    }
+
+    .form-label {
+        font-weight: 600;
+        color: #555;
+        margin-bottom: 0.5rem;
+    }
+    
+    .form-text {
+        color: #888;
+        font-size: 0.85rem;
+        margin-top: 0.4rem;
+    }
+
+    /* マイクボタン */
+    .mic-btn-wrapper {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        margin: 2rem 0;
+    }
+    
+    .microphone-button {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        border: 2px solid #e9ecef;
+        background-color: #fff;
+        color: #6c757d;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 1.5rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+
+    .microphone-button:hover {
+        border-color: #0d6efd;
+        color: #0d6efd;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(13, 110, 253, 0.15);
+    }
+    
+    .mic-label {
+        margin-top: 0.5rem;
+        font-size: 0.85rem;
+        color: #999;
+    }
+
+    /* 登録ボタン */
+    .btn-submit {
+        padding: 0.8rem 2rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        border-radius: 0.5rem;
+        box-shadow: 0 4px 6px rgba(13, 110, 253, 0.2);
+        transition: all 0.3s;
+    }
+    
+    .btn-submit:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 12px rgba(13, 110, 253, 0.25);
+    }
+
+    /* トーストメッセージ (右上表示) */
+    .toast-container {
+        position: fixed;
+        top: 80px; /* ヘッダーの高さに合わせて調整 */
+        right: 20px;
+        z-index: 1060;
+        min-width: 300px;
+    }
+    
+    .custom-alert {
+        border-radius: 0.5rem;
+        border: none;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        opacity: 0;
+        animation: slideInRight 0.5s forwards, fadeOut 0.5s 5s forwards;
+        margin-bottom: 1rem;
+    }
+
+    @keyframes slideInRight {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    
+    @keyframes fadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; visibility: hidden; }
+    }
+
+    .input-group-text {
+        cursor: pointer;
+        background-color: #fff; /* 背景を白にして一体感を出す */
+    }
+    .input-group-text:hover i {
+        color: #0d6efd; /* ホバー時にアイコン色を変える */
     }
 </style>
 {% endblock %}
 
-
 {% block content %}
-<div class="container-fluid px-lg-4">
-    <h2 class="section-title">{{ page_title }}</h2> {# page_title は views.py から渡される #}
-
+<div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-xl-7 col-lg-8 col-md-10"> {# フォームの幅を調整 #}
-            <div class="content-card">
-                <form action="{% url 'task_register_page' %}" method="post">
-                    {% csrf_token %} {# Djangoフォームには必須のセキュリティトークン #}
+        <div class="col-lg-8 col-xl-7">
+            
+            <div class="form-card">
+                <div class="form-header">
+                    <h2>{{ page_title }}</h2>
+                </div>
+                
+                <div class="form-body">
+                    <form action="{% url 'task_register_page' %}" method="post" novalidate>
+                        {% csrf_token %}
 
-                    <div class="d-flex justify-content-end mb-3">
-                        <button type="button" class="btn btn-outline-secondary">タグ生成</button> {# Gemini連携用ボタン (今は機能なし) #}
-                    </div>
-
-                    <div class="mb-4">
-                        {{ form.title.label_tag }} {# "タスク名" ラベル #}
-                        {{ form.title }} {# タスク名入力フィールド #}
-                        {% if form.title.help_text %}
-                            <div class="form-text">{{ form.title.help_text }}</div>
-                        {% endif %}
-                        {% if form.title.errors %} {# タスク名のバリデーションエラー #}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.title.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-4">
-                        {{ form.due_date.label_tag }} {# "期限" ラベル #}
-                        <div class="input-group">
-                            {{ form.due_date }} {# 期限入力フィールド (datetime-local) #}
-                            <span class="input-group-text"><i class="fas fa-calendar-alt"></i></span> {# カレンダーアイコン #}
-                            <span class="input-group-text"><i class="fas fa-clock"></i></span>    {# 時計アイコン #}
+                        <div class="mb-4">
+                            {{ form.title.label_tag }}
+                            {{ form.title }}
+                            {% if form.title.errors %}
+                                <div class="text-danger small mt-1 fw-bold">
+                                    {% for error in form.title.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
                         </div>
-                        {% if form.due_date.help_text %}
-                            <div class="form-text">{{ form.due_date.help_text }}</div>
-                        {% endif %}
-                        {% if form.due_date.errors %} {# 期限のバリデーションエラー #}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.due_date.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
 
-                    <div class="text-center my-4">
-                        <p class="text-muted">音声でタスクを登録</p>
-                        <button type="button" class="btn microphone-button rounded-circle p-3">
-                            <i class="fas fa-microphone fa-2x"></i>
-                        </button>
-                    </div>
-
-                    <div class="mb-4">
-                        {{ form.notes.label_tag }} {# "タスク備考欄" ラベル #}
-                        {{ form.notes }} {# タスク備考欄入力フィールド #}
-                        {% if form.notes.help_text %}
-                            <div class="form-text">{{ form.notes.help_text }}</div>
-                        {% endif %}
-                        {% if form.notes.errors %} {# 備考欄のバリデーションエラー #}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.notes.errors %}{{ error }}{% endfor %}
+                        <div class="mb-4">
+                            {{ form.due_date.label_tag }}
+                            <div class="input-group" id="dueDateGroup">
+                                {# 入力フィールド: JSでtypeを制御するためにIDとプレースホルダーを設定 #}
+                                {# 注意: form.due_date は forms.py で定義されたウィジェット設定を引き継ぎますが、JSで上書き制御します #}
+                                {{ form.due_date }}
+                                
+                                {# アイコン: クリックイベントのトリガーになります #}
+                                <span class="input-group-text border-start-0 text-muted" id="calendarIcon">
+                                    <i class="far fa-calendar-alt"></i>
+                                </span>
                             </div>
-                        {% endif %}
-                    </div>
-                    
-                    {# フォーム全体の非フィールドエラー（例えば、cleanメソッドで発生したエラー） #}
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger mb-4">
-                            {% for error in form.non_field_errors %}
-                                <p>{{ error }}</p>
-                            {% endfor %}
+                            {% if form.due_date.help_text %}
+                                <div class="form-text">{{ form.due_date.help_text }}</div>
+                            {% endif %}
+                            {% if form.due_date.errors %}
+                                <div class="text-danger small mt-1 fw-bold">
+                                    {% for error in form.due_date.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
                         </div>
-                    {% endif %}
 
-                    <div class="d-grid mt-5">
-                        <button type="submit" class="btn btn-primary btn-lg py-3">タスクボードに登録</button>
-                    </div>
+                        <div class="mic-btn-wrapper">
+                            <button type="button" class="microphone-button" title="音声で入力する">
+                                <i class="fas fa-microphone-alt"></i>
+                            </button>
+                            <span class="mic-label">音声でタスクを登録</span>
+                        </div>
 
-                </form>
+                        <div class="mb-4">
+                            {{ form.notes.label_tag }}
+                            {{ form.notes }}
+                            {% if form.notes.errors %}
+                                <div class="text-danger small mt-1 fw-bold">
+                                    {% for error in form.notes.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <div>
+                                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <div class="d-grid mt-5">
+                            <button type="submit" class="btn btn-primary btn-lg btn-submit">
+                                <i class="fas fa-plus-circle me-2"></i>タスクボードに登録
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
             </div>
+            
         </div>
     </div>
 </div>
 
-{# Django Messages フレームワークのメッセージ表示 #}
 {% if messages %}
-    {% for message in messages %}
-        <div class="alert {% if message.tags %}alert-{{ message.tags }}{% else %}alert-info{% endif %} alert-message" role="alert">
-            {{ message }}
-        </div>
-    {% endfor %}
+    <div class="toast-container">
+        {% for message in messages %}
+            <div class="alert {% if message.tags %}alert-{{ message.tags }}{% else %}alert-info{% endif %} custom-alert d-flex align-items-center" role="alert">
+                <div>{{ message }}</div>
+            </div>
+        {% endfor %}
+    </div>
 {% endif %}
-
 {% endblock %}
+
 
 {% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // メッセージ表示後、自動的に消えるようにする
-        const messageElements = document.querySelectorAll('.alert-message');
-        messageElements.forEach(function(element) {
-            // CSSアニメーションで自動的にフェードアウトするので、特別なJSは不要
-            // 必要であれば、setTimeoutで要素をDOMから削除することもできる
-            // setTimeout(() => {
-            //     element.remove();
-            // }, 5000); // 5秒後に要素を削除
-        });
+        // --- フォームのスタイル調整 ---
+        const inputs = document.querySelectorAll('input[type="text"], textarea');
+        inputs.forEach(input => input.classList.add('form-control'));
 
-        // 日付入力フィールドのUIを調整（必要であれば）
-        // ブラウザネイティブピッカーを使用するため、JSでのライブラリ導入は一旦不要
+        // --- 期限入力フィールドの制御 (ご要望の機能) ---
+        const dateInput = document.getElementById('id_due_date'); // Djangoが自動生成するID
+        const calendarIcon = document.getElementById('calendarIcon');
+
+        if (dateInput) {
+            // スタイル調整
+            dateInput.classList.add('form-control', 'border-end-0');
+            
+            // 1. 初期状態の制御
+            // 値が入っていない場合はテキストタイプにしてプレースホルダーを表示
+            if (!dateInput.value) {
+                dateInput.type = 'text';
+                dateInput.placeholder = '日付や時刻を選択...';
+            } else {
+                // 値がある場合（バリデーションエラー戻りなど）は日時のまま
+                dateInput.type = 'datetime-local';
+            }
+
+            // 2. フォーカス時の制御
+            dateInput.addEventListener('focus', function() {
+                this.type = 'datetime-local';
+                // カレンダーを自動で開く場合は以下を追加（お好みで）
+                if ('showPicker' in HTMLInputElement.prototype) {
+                    try { this.showPicker(); } catch(e) {}
+                }
+            });
+
+            // 3. フォーカスが外れた時の制御
+            dateInput.addEventListener('blur', function() {
+                if (!this.value) {
+                    this.type = 'text'; // 値がなければテキストに戻してプレースホルダー表示
+                }
+            });
+
+            // 4. アイコンクリック時の制御
+            if (calendarIcon) {
+                calendarIcon.addEventListener('click', function() {
+                    dateInput.type = 'datetime-local'; // まず型を日時にする
+                    dateInput.focus(); // フォーカスを当てる
+                    
+                    // ブラウザ標準のピッカーを表示するメソッド
+                    if ('showPicker' in HTMLInputElement.prototype) {
+                        try {
+                            dateInput.showPicker();
+                        } catch (error) {
+                            console.log('Picker open failed', error);
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- メッセージの自動消去 ---
+        const alerts = document.querySelectorAll('.custom-alert');
+        alerts.forEach(alert => {
+            alert.addEventListener('animationend', (event) => {
+                if (event.animationName === 'fadeOut') alert.remove();
+            });
+        });
     });
 </script>
 {% endblock %}

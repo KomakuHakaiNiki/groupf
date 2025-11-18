@@ -1,5 +1,5 @@
 # groupf/tasks/views.py
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect ,get_object_or_404
 from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
 from django.conf import settings # settings.pyからAPIキーを読み込む
@@ -11,6 +11,7 @@ from django.contrib.auth.models import User # Userモデルをインポート
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag # TaskとTagモデルをインポート
 from datetime import datetime # 日付/時刻の操作に必要 (必要に応じて)
+from django.contrib.auth.decorators import login_required
 
 
 def top_page(request):
@@ -55,11 +56,81 @@ def task_assign_page(request):
         'page_title': 'タスク割り当て'
     }
     return render(request, 'tasks/task_assign.html', context)
+
 def task_board_page(request):
+    """
+    タスクボードを表示するビュー
+    ステータスごとにタスクを分けてテンプレートに渡す
+    """
+    tasks = Task.objects.all().prefetch_related('assigned_users', 'tags') # パフォーマンス対策
+
     context = {
-        'page_title': 'タスクボード'
+        'page_title': 'タスクボード',
+        # filterを使ってステータスごとにリストを作成
+        'tasks_unstarted': tasks.filter(status='unstarted'),
+        'tasks_in_progress': tasks.filter(status='in_progress'),
+        'tasks_pending': tasks.filter(status='pending_review'),
+        'tasks_completed': tasks.filter(status='completed'),
     }
     return render(request, 'tasks/task_board.html', context)
+
+@login_required # ログインしていないと実行できないようにする
+def assign_task_to_self(request, task_id):
+    """
+    タスクを自分に割り当てて、ステータスを「着手中」に変更する
+    """
+    task = get_object_or_404(Task, id=task_id)
+    
+    # 1. 自分を担当者に追加 (ManyToMany)
+    # "案B" なので、既に誰かいても自分を追加します
+    task.assigned_users.add(request.user)
+    
+    # 2. ステータスを「着手中」に変更
+    if task.status == 'unstarted':
+        task.status = 'in_progress'
+    
+    task.save()
+    
+    messages.success(request, f'タスク「{task.title}」に着手しました！')
+    return redirect('task_board_page') # "案A" リロードしてボードに戻る
+
+
+
+@login_required
+def complete_task_by_user(request, task_id):
+    """
+    ユーザーが自分の分のタスクを完了とする処理
+    全員が完了したら、ステータスを「確認待ち」にする
+    """
+    task = get_object_or_404(Task, id=task_id)
+    
+    # 1. 担当者でなければ無視
+    if request.user not in task.assigned_users.all():
+        messages.error(request, 'あなたはこのタスクの担当者ではありません。')
+        return redirect('task_board_page')
+
+    # 2. 自分を「完了した人リスト」に追加
+    task.completed_users.add(request.user)
+    
+    # 3. 全員が完了したかチェック
+    # 「担当者セット」と「完了者セット」を比較
+    assigned_set = set(task.assigned_users.all())
+    completed_set = set(task.completed_users.all())
+    
+    # 担当者全員が完了者リストに含まれているか (assigned_set が completed_set の部分集合か)
+    if assigned_set.issubset(completed_set):
+        task.status = 'pending_review' # ステータスを「確認待ち」へ
+        msg = f'タスク「{task.title}」は全員の作業が完了し、確認待ちになりました！'
+    else:
+        # まだ終わっていない人がいる場合
+        remaining = len(assigned_set) - len(completed_set.intersection(assigned_set))
+        msg = f'タスク「{task.title}」のあなたの作業を完了しました。（他 {remaining} 名の完了待ち）'
+
+    task.save()
+    messages.success(request, msg)
+    
+    return redirect('task_board_page')
+
 def task_register_page(request):
     context = {
         'page_title': 'タスク登録'
@@ -150,7 +221,7 @@ def interview_advice_menu_page(request):
 
 #Gemini API の設定 (settings.py からキーを読み込む)
 genai.configure(api_key=settings.GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flashs') # Gemini Pro モデルを使用
+model = genai.GenerativeModel('gemini-2.5-flash') # Gemini Pro モデルを使用
 
 # タグ生成プロンプトの定義
 TAG_GENERATION_PROMPT_TEMPLATE = """

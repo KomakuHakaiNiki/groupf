@@ -12,7 +12,14 @@ urlpatterns = [
     path('task_register/', views.task_register, name='task_register'),
     path('management/', views.management_support_page, name='management_support_page'),
     path('task-assign/', views.task_assign_page, name='task_assign_page'),
+
+    # タスクボード表示
     path('task-board/', views.task_board_page, name='task_board_page'),
+    # ★追加: タスクを自分に割り当てて着手中にする処理
+    path('task/<int:task_id>/assign/', views.assign_task_to_self, name='assign_task_to_self'),
+    # ★追加: タスク完了処理（個人）
+    path('task/<int:task_id>/complete/', views.complete_task_by_user, name='complete_task_by_user'),
+    
     path('task-register/', views.task_register_page, name='task_register_page'),
     path('task-guide/', views.task_guide_page, name='task_guide_page'),
     path('account/create/', views.account_create_page, name='account_create_page'),

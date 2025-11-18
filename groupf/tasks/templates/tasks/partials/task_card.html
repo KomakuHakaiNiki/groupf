@@ -1,0 +1,47 @@
+{# groupf/tasks/templates/tasks/partials/task_card.html #}
+
+<div class="task-card bg-white p-3 rounded shadow-sm mb-2" 
+     style="cursor: pointer;"
+     data-bs-toggle="modal" 
+     data-bs-target="#taskDetailModal"
+     
+     {# ★★★ ここから下でデータを埋め込んでいます ★★★ #}
+     data-id="{{ task.id }}"
+     data-title="{{ task.title }}"
+     data-due="{{ task.due_date|date:'Y/m/d H:i' }}"
+     data-assignees="{% for user in task.assigned_users.all %}{{ user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}"
+     data-tags="{% for tag in task.tags.all %}#{{ tag.name }} {% endfor %}"
+     data-notes="{{ task.notes }}"
+     data-created="{{ task.created_at|date:'Y/m/d' }}"
+     data-status="{{ task.status }}"
+     {# ★追加: ログインユーザーが担当者に含まれているか #}
+     data-is-assignee="{% if request.user in task.assigned_users.all %}true{% else %}false{% endif %}"
+     {# ★追加: ログインユーザーが既に完了を押しているか #}
+     data-is-completed-by-me="{% if request.user in task.completed_users.all %}true{% else %}false{% endif %}"
+     {# ★★★ データ埋め込みここまで ★★★ #}
+     >
+    
+    <h5 class="mb-1 fs-6 fw-bold">{{ task.title }}</h5>
+    
+    <div class="d-flex justify-content-between align-items-center">
+        <small class="text-muted">
+            担当: 
+            {% if task.assigned_users.exists %}
+                {% for user in task.assigned_users.all %}
+                    {{ user.username }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+            {% else %}
+                <span class="text-danger">未定</span>
+            {% endif %}
+        </small>
+    </div>
+
+    <div class="mt-2">
+        {% for tag in task.tags.all|slice:":3" %}
+            <span class="badge bg-light text-dark border me-1">{{ tag.name }}</span>
+        {% endfor %}
+        {% if task.tags.count > 3 %}
+            <span class="badge bg-light text-dark border">...</span>
+        {% endif %}
+    </div>
+</div>

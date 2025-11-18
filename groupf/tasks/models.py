@@ -31,7 +31,7 @@ class Task(models.Model):
         ('completed', '完了'),
     ]
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='unstarted', verbose_name="タスク状態")
-    
+    completed_users = models.ManyToManyField(User, related_name='completed_tasks', blank=True, verbose_name="完了とした人")
     assigned_users = models.ManyToManyField(User, related_name='assigned_tasks', blank=True, verbose_name="取り掛かり中の人")
     notes = models.TextField(blank=True, verbose_name="タスク備考欄")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="作成日時")
