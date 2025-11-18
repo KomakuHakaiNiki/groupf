@@ -4,14 +4,9 @@ from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
 from django.conf import settings # settings.pyからAPIキーを読み込む
 from django.shortcuts import render, redirect, get_object_or_404 # get_object_or_404をインポート
-<<<<<<< HEAD
 from .models import Task, Tag, Manual
 import google.generativeai as genai # Gemini SDKをインポート
-=======
-from .models import Task, Tag, Manual,UserProfile
-from django.contrib.auth.models import User
-# import google.generativeai as genai # Gemini SDKをインポート
->>>>>>> 2187a2c590ba0dc9233458e4361fb7475216fff2
+from django.contrib.auth.models import User # Userモデルをインポート
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag # TaskとTagモデルをインポート
