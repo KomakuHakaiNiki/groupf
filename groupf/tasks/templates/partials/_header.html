@@ -5,16 +5,14 @@
         <i class="fas fa-bars"></i>
     </div>
 
-    <a href="#" class="header-part logo">ロゴ</a>
+    <a href="{% url 'top_page' %}" class="header-part logo">ロゴ</a>
     <a href="#addTask" class="header-part project-name">プロジェクト</a>
     <div class="header-part page-title">{{ page_title }}</div>
     
     <div class="header-controls">
-        <i class="fas fa-ellipsis-h"></i>
-        <i class="fas fa-plus"></i>
-        <i class="fas fa-search icon-circle"></i>
-        <a href="{% url 'account_detail_page' %}">
-        <i class="fas fa-user icon-circle"></i>
-        </a>
+        <a href="#"><i class="fas fa-ellipsis-h"></i></a>
+        <a href="#"><i class="fas fa-plus"></i></a>
+        <a href="#"><i class="fas fa-search icon-circle"></i></a>
+        <a href="{% url 'account_detail_page' %}"><i class="fas fa-user icon-circle"></i></a>
     </div>
 </header>

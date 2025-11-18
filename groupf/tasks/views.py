@@ -4,8 +4,14 @@ from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
 from django.conf import settings # settings.pyからAPIキーを読み込む
 from django.shortcuts import render, redirect, get_object_or_404 # get_object_or_404をインポート
+<<<<<<< HEAD
 from .models import Task, Tag, Manual
 import google.generativeai as genai # Gemini SDKをインポート
+=======
+from .models import Task, Tag, Manual,UserProfile
+from django.contrib.auth.models import User
+# import google.generativeai as genai # Gemini SDKをインポート
+>>>>>>> 2187a2c590ba0dc9233458e4361fb7475216fff2
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag # TaskとTagモデルをインポート
@@ -332,5 +338,18 @@ def user_profile_detail(request, pk):
         'profile': profile,
     }
     return render(request, 'tasks/user_profile_detail.html', context)
+def member_list_view(request):
+    """
+    メンバー（部下）の一覧を表示するビュー
+    """
+    # ここでは、ログインしている上司以外の全ユーザーを「メンバー」として取得します。
+    # より高度な実装では、自分に紐づく部下のみをフィルタリングします。
+    members = User.objects.exclude(pk=request.user.pk).order_by('last_name', 'first_name')
+    
+    context = {
+        'members': members,
+        'page_title': 'メンバー一覧'
+    }
+    return render(request, 'tasks/member_list.html', context)
     
 
