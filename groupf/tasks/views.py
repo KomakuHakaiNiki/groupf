@@ -417,10 +417,5 @@ def member_list_view(request):
         'page_title': 'メンバー一覧'
     }
     return render(request, 'tasks/member_list.html', context)
-def task_board_view(request):
-    """タスクボードページを表示するビュー"""
-    # ここでデータベースからタスク一覧を取得するなどの処理も将来的に追加できる
-    # context = {'tasks': Task.objects.all()}
-    return render(request, 'tasks/task_board.html') # contextを渡す場合は render(request, '...', context)
     
 
