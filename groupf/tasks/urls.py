@@ -48,5 +48,9 @@ urlpatterns = [
     path('manuals/delete/execute/<int:pk>/', views.manual_delete_execute, name='manual_delete_execute'),
     path('profile/<int:pk>/', views.user_profile_detail, name='user_profile_detail'),
     path('member-list/', views.member_list_view, name='member_list'),
+    path('my-tasks/', views.my_tasks_page, name='my_tasks_page'),
+    path('my-tasks/<int:task_id>/', views.my_task_detail_page, name='my_task_detail_page'),
+    path('my-tasks/<int:task_id>/transfer/', views.task_transfer_page, name='task_transfer_page'),
+
 
 ]

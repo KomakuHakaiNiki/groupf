@@ -1,4 +1,3 @@
-# groupf/tasks/views.py
 from django.shortcuts import render, redirect ,get_object_or_404
 from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
@@ -7,6 +6,7 @@ from django.shortcuts import render, redirect, get_object_or_404 # get_object_or
 from .models import Task, Tag, Manual
 import google.generativeai as genai # Gemini SDKをインポート
 from django.contrib.auth.models import User # Userモデルをインポート
+import json # ★★★ JSONを扱うためにインポートを追加 ★★★
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag # TaskとTagモデルをインポート
@@ -132,10 +132,56 @@ def complete_task_by_user(request, task_id):
     return redirect('task_board_page')
 
 def task_register_page(request):
+    """
+    タスク登録ページを表示・処理するビュー
+    """
+    if request.method == 'POST':
+        form = TaskRegisterForm(request.POST)
+        if form.is_valid():
+            # フォームデータを保存するが、commit=FalseでDBにはまだ保存しない
+            task = form.save(commit=False)
+            
+            # --- Geminiでタグ生成 ---
+            task_title = task.title
+            generated_tags_str = generate_tags_with_gemini(task_title) # Geminiからタグ文字列を取得
+            
+            # 生成されたタグ文字列を個別のタグ名に分割
+            # 例: "#議事録 #難易度中" -> ["議事録", "難易度中"]
+            tag_names = [name.strip().lstrip('#') for name in generated_tags_str.split() if name.strip().startswith('#')]
+            
+            task.save() # Taskインスタンスを先に保存してpkを確定させる (ManyToManyのため)
+
+            # --- Tagモデルとの連携 ---
+            for tag_name in tag_names:
+                # 既存のタグがあれば取得、なければ新規作成
+                tag, created = Tag.objects.get_or_create(name=tag_name)
+                task.tags.add(tag) # タスクにタグを追加 (ManyToManyFieldの操作)
+
+            # デフォルトで「未着手」を設定 (Modelでdefault='unstarted'済みなので不要かもしれないが明示的に)
+            task.status = 'unstarted' 
+            # assigned_users はblank=Trueなので、登録時は空のまま
+
+            task.save() # 最終的な変更を保存
+
+            messages.success(request, 'タスクの登録が完了しました！') # 成功メッセージ
+            return redirect('task_register_page') # 登録後、同じページにリダイレクトしてフォームをクリア
+
+        else:
+            # バリデーションエラーがある場合
+            # form.errors が自動的にテンプレートに渡される
+            messages.error(request, '入力内容にエラーがあります。ご確認ください。') # エラーメッセージ
+
+    else:
+        # GETリクエストの場合、空のフォームを表示
+        form = TaskRegisterForm()
+
     context = {
-        'page_title': 'タスク登録'
+        'page_title': 'タスク登録',
+        'form': form,
     }
     return render(request, 'tasks/task_register.html', context)
+
+
 def task_guide_page(request):
     context = {
         'page_title': 'タスクガイド'
@@ -216,7 +262,6 @@ def interview_advice_menu_page(request):
     }
     return render(request, 'tasks/interview_advice_menu.html', context)
 
-
 #--- ここからタスク登録関連 ---
 
 #Gemini API の設定 (settings.py からキーを読み込む)
@@ -266,55 +311,6 @@ def generate_tags_with_gemini(task_title):
         # エラー時はデフォルトタグを返すか、エラーとして処理
         return "#エラー #タグ生成失敗 #難易度不明" # エラー時のフォールバック
 
-def task_register_page(request):
-    """
-    タスク登録ページを表示・処理するビュー
-    """
-    if request.method == 'POST':
-        form = TaskRegisterForm(request.POST)
-        if form.is_valid():
-            # フォームデータを保存するが、commit=FalseでDBにはまだ保存しない
-            task = form.save(commit=False)
-            
-            # --- Geminiでタグ生成 ---
-            task_title = task.title
-            generated_tags_str = generate_tags_with_gemini(task_title) # Geminiからタグ文字列を取得
-            
-            # 生成されたタグ文字列を個別のタグ名に分割
-            # 例: "#議事録 #難易度中" -> ["議事録", "難易度中"]
-            tag_names = [name.strip().lstrip('#') for name in generated_tags_str.split() if name.strip().startswith('#')]
-            
-            task.save() # Taskインスタンスを先に保存してpkを確定させる (ManyToManyのため)
-
-            # --- Tagモデルとの連携 ---
-            for tag_name in tag_names:
-                # 既存のタグがあれば取得、なければ新規作成
-                tag, created = Tag.objects.get_or_create(name=tag_name)
-                task.tags.add(tag) # タスクにタグを追加 (ManyToManyFieldの操作)
-
-            # デフォルトで「未着手」を設定 (Modelでdefault='unstarted'済みなので不要かもしれないが明示的に)
-            task.status = 'unstarted' 
-            # assigned_users はblank=Trueなので、登録時は空のまま
-
-            task.save() # 最終的な変更を保存
-
-            messages.success(request, 'タスクの登録が完了しました！') # 成功メッセージ
-            return redirect('task_register_page') # 登録後、同じページにリダイレクトしてフォームをクリア
-
-        else:
-            # バリデーションエラーがある場合
-            # form.errors が自動的にテンプレートに渡される
-            messages.error(request, '入力内容にエラーがあります。ご確認ください。') # エラーメッセージ
-
-    else:
-        # GETリクエストの場合、空のフォームを表示
-        form = TaskRegisterForm()
-
-    context = {
-        'page_title': 'タスク登録',
-        'form': form,
-    }
-    return render(request, 'tasks/task_register.html', context)
 
 # --- 既存のビュー関数は省略 ---
 
@@ -419,3 +415,98 @@ def member_list_view(request):
     return render(request, 'tasks/member_list.html', context)
     
 
+# ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
+# ★★★ ここから、新しく作成・修正したビュー関数 ★★★
+# ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
+
+@login_required
+def my_tasks_page(request):
+    """
+    ログインユーザー自身のタスク一覧（MYタスク）を新しいレイアウトで表示するビュー
+    タブ（今後のタスク、期限を超過、完了）の切り替えに対応
+    """
+    active_tab = request.GET.get('tab', 'upcoming')
+
+    # ダミーデータ
+    upcoming_tasks = {
+        "10月31日 期限：7日前": [
+            {'id': 101, 'title': 'タスク１', 'due_date_full': '10月31日 23:59', 'department': '〇〇部'},
+            {'id': 102, 'title': 'タスク２', 'due_date_full': '10月31日 23:59', 'department': '〇〇部'},
+            {'id': 103, 'title': 'タスク３', 'due_date_full': '10月31日 23:59', 'department': '〇〇部'},
+        ],
+        "11月5日 期限：12日前": [
+            {'id': 104, 'title': '企画書レビュー', 'due_date_full': '11月5日 18:00', 'department': '企画部'},
+        ]
+    }
+    overdue_tasks = {
+        "10月20日 期限：4日超過": [
+            {'id': 201, 'title': '週報の提出', 'due_date_full': '10月20日 17:00', 'department': '営業部'},
+        ]
+    }
+    completed_tasks = {
+        "10月15日完了": [
+            {'id': 301, 'title': '経費精算', 'due_date_full': '10月15日 23:59', 'department': '経理部'},
+        ]
+    }
+
+    if active_tab == 'overdue':
+        tasks_to_display = overdue_tasks
+    elif active_tab == 'completed':
+        tasks_to_display = completed_tasks
+    else:
+        tasks_to_display = upcoming_tasks
+
+    context = {
+        'page_title': 'MYタスク',
+        'tasks_to_display': tasks_to_display,
+        'active_tab': active_tab,
+    }
+    return render(request, 'tasks/my_tasks.html', context)
+
+
+@login_required
+def my_task_detail_page(request, task_id):
+    """
+    個別のタスク詳細を表示するビュー (JavaScriptで描画)
+    """
+    # ダミーのタスクデータをPythonの辞書として作成
+    task_data = {
+        'id': task_id,
+        'title': 'A画面設計',
+        'due_date': '2025/11/27',
+        'assignee': '金子ケビン',
+        'description': 'ログイン画面の設計です',
+        'manual': '画面設計の極意',
+    }
+    
+    context = {
+        'page_title': task_data['title'],
+        # テンプレートのjson_scriptタグで安全に使うために辞書をJSON文字列に変換
+        'task_data_json': json.dumps(task_data)
+    }
+    return render(request, 'tasks/my_task_detail.html', context)
+
+
+@login_required
+def task_transfer_page(request, task_id):
+    """
+    タスク譲渡フォームを表示・処理するビュー
+    """
+    if request.method == 'POST':
+        task_title = request.POST.get('task_title', '選択されたタスク')
+        messages.success(request, f'タスク「{task_title}」の譲渡処理を行いました。')
+        return redirect('my_tasks_page')
+
+    # GETリクエスト時のダミーデータ
+    task_data = {
+        'id': task_id,
+        'title': 'A画面設計',
+        'due_date': '2025/11/10 10:56',
+        'tags_placeholder': 'タグをすべて表示',
+    }
+    
+    context = {
+        'page_title': 'タスクの譲渡',
+        'task': task_data,
+    }
+    return render(request, 'tasks/task_transfer.html', context)
