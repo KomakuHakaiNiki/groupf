@@ -42,3 +42,19 @@ class TaskRegisterForm(forms.ModelForm):
         # if due_date < timezone.now():
         #     raise forms.ValidationError("期限は未来の日付を設定してください。")
         return due_date
+
+# ★★★ ここからログインフォームを追記 ★★★
+class LoginForm(forms.Form):
+    employee_id = forms.CharField(
+        label='社員番号',
+        max_length=100,
+        widget=forms.TextInput(attrs={'placeholder': '社員番号を入力'})
+    )
+    password = forms.CharField(
+        label='パスワード',
+        # ↓↓↓ この widget の指定を追加 ↓↓↓
+        widget=forms.PasswordInput(attrs={'placeholder': 'パスワードを入力'})
+    )
+
+
+    

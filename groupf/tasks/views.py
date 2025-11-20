@@ -339,3 +339,38 @@ def task_transfer_page(request, task_id):
         'task': task_data,
     }
     return render(request, 'tasks/task_transfer.html', context)
+
+def login_page(request):
+    """
+    ログイン画面の表示と認証処理
+    """
+    # 既にログイン済みの場合はトップページにリダイレクト
+    # if request.user.is_authenticated:
+    #     return redirect('top_page')
+
+    if request.method == 'POST':
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            employee_id = form.cleaned_data['employee_id']
+            password = form.cleaned_data['password']
+            
+            # Djangoの認証機能を使用
+            # usernameフィールドに社員番号を渡す
+            user = authenticate(request, username=employee_id, password=password)
+            
+            if user is not None:
+                # 認証成功
+                login(request, user)
+                # ログイン後のリダイレクト先 (例: トップページ)
+                return redirect('top_page')
+            else:
+                # 認証失敗
+                messages.error(request, 'ログイン情報が間違っています。忘れた場合は「パスワードをお忘れの方はこちら>>>」をご利用ください')
+    else:
+        # GETリクエストの場合、空のフォームを表示
+        form = LoginForm()
+
+    context = {
+        'form': form
+    }
+    return render(request, 'accounts/login.html', context)
