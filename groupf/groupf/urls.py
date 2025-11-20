@@ -6,6 +6,5 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    # ルートURL以下をtasksアプリケーションのurls.pyにルーティングする
-    path('', include('tasks.urls')),
+    path('', include('team_tasks.urls')),  # ★ 'tasks.urls' を 'team_tasks.urls' に変更
 ]

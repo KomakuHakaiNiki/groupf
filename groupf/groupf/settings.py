@@ -37,7 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'tasks',
+    'team_tasks',
 ]
 
 MIDDLEWARE = [
@@ -133,3 +133,4 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 GEMINI_API_KEY = "AIzaSyCv9kWgnAIUo2EbeZR7Zd0MDMYTglGKGEI"
+AUTH_USER_MODEL = 'team_tasks.User'

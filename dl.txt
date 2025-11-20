@@ -1,3 +1,243 @@
 .\venv\Scripts\activate
 pip install google-generativeai
 
+from django.db import models
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+from django.utils import timezone
+
+# ==============================================================================
+# Tagモデルの定義
+# ==============================================================================
+class Tag(models.Model):
+    name = models.CharField(max_length=50, unique=True, verbose_name="タグ名")
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name = "タグ"
+        verbose_name_plural = "タグ"
+        ordering = ['name'] # タグ名をアルファベット順で並び替える
+
+# ==============================================================================
+# Taskモデルの定義
+# ==============================================================================
+class Task(models.Model):
+    # --- フィールド定義 ---
+    title = models.CharField(max_length=200, verbose_name="タスク名")
+    due_date = models.DateTimeField(verbose_name="期限")
+    tags = models.ManyToManyField(Tag, blank=True, related_name='tasks', verbose_name="タグ")
+    
+    STATUS_CHOICES = [
+        ('unstarted', '未着手'),
+        ('in_progress', '取り掛かり中'),
+        ('pending_review', '確認待ち'),
+        ('completed', '完了'),
+    ]
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='unstarted', verbose_name="タスク状態")
+    #completed_users = models.ManyToManyField(User, related_name='completed_tasks', blank=True, verbose_name="完了とした人")
+    #assigned_users = models.ManyToManyField(User, related_name='assigned_tasks', blank=True, verbose_name="取り掛かり中の人")
+    notes = models.TextField(blank=True, verbose_name="タスク備考欄")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="作成日時")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="更新日時")
+
+    # --- メソッド定義 ---
+    def __str__(self):
+        return self.title
+
+    # --- Metaクラス (モデルの追加情報) ---
+    class Meta:
+        verbose_name = "タスク"
+        verbose_name_plural = "タスク"
+        ordering = ['due_date', 'status'] # 期限が近い順、状態順で並び替え
+
+# ==============================================================================
+# Manualモデルの定義
+# ==============================================================================
+# class Manual(models.Model):
+#     # --- フィールド定義 ---
+#     title = models.CharField("マニュアル名", max_length=200)
+#     author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="作成者")
+#     content = models.TextField("内容", blank=True, null=True)
+#     created_at = models.DateTimeField("作成日", auto_now_add=True)
+
+#     # --- メソッド定義 ---
+#     def __str__(self):
+#         return self.title
+
+#     # --- Metaクラス (モデルの追加情報) ---
+#     class Meta:
+#         verbose_name = "マニュアル"
+#         verbose_name_plural = "マニュアル"
+#         ordering = ['-created_at'] # 作成日が新しい順に並び替え
+
+#     # (from django.db import models, from django.contrib.auth.models import User は既にあるはず)
+
+# # ... Task, Manual モデルの定義の下に追記 ...
+
+# class UserProfile(models.Model):
+#     # Django標準のUserモデルと1対1で紐付ける
+#     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile', primary_key=True)
+
+#     # 画像に表示されている項目をフィールドとして定義
+#     age_group = models.CharField("年代", max_length=10, blank=True)
+#     gender = models.CharField("性別", max_length=10, blank=True)
+#     current_task = models.CharField("現在の担当業務", max_length=200, blank=True)
+    
+#     strengths = models.TextField("得意分野", blank=True)
+#     weaknesses = models.TextField("苦手分野", blank=True)
+#     ideal_boss = models.TextField("理想の上司像", blank=True)
+#     motivation = models.TextField("モチベーション", blank=True)
+#     communication_frequency = models.TextField("推奨CM頻度", blank=True)
+#     growth_support = models.TextField("成長支援", blank=True)
+    
+#     boss_memo = models.TextField("上司メモ", blank=True) # 上司が書き込むメモ欄
+
+#     def __str__(self):
+#         return f"{self.user.username}のプロフィール"
+
+#     class Meta:
+#         verbose_name = "ユーザープロフィール"
+#         verbose_name_plural = "ユーザープロフィール"
+
+
+# --- 1. カスタムユーザーマネージャー ---
+# ユーザーを作成するための裏方の仕組みです
+class CustomUserManager(BaseUserManager):
+    def create_user(self, employee_number, email, password=None, **extra_fields):
+        if not employee_number:
+            raise ValueError('社員番号は必須です')
+        email = self.normalize_email(email)
+        user = self.model(employee_number=employee_number, email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, employee_number, email, password=None, **extra_fields):
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault('role', 'admin') # 管理者権限
+
+        return self.create_user(employee_number, email, password, **extra_fields)
+
+
+# --- 2. カスタムユーザーモデル ---
+class User(AbstractBaseUser, PermissionsMixin):
+    """
+    社員番号でログインするカスタムユーザーモデル
+    """
+    # 権限の選択肢
+    ROLE_CHOICES = [
+        ('admin', '管理者'),       # 全機能OK
+        ('manager', 'マネージャー'), # 部下の管理OK
+        ('employee', '一般社員'),    # 自分のタスクのみ
+    ]
+
+    # 1. ユーザーID (Djangoが自動で 'id' という主キーを作るので定義不要)
+    
+    # 8. 社員番号 (ログインIDとして使用)
+    employee_number = models.CharField(max_length=20, unique=True, verbose_name="社員番号", help_text="例: 000-000-000")
+    
+    # 2. 名前 (漢字)
+    last_name = models.CharField(max_length=50, verbose_name="姓")
+    first_name = models.CharField(max_length=50, verbose_name="名")
+    
+    # 3. カタカナ名前
+    last_name_kana = models.CharField(max_length=50, verbose_name="セイ")
+    first_name_kana = models.CharField(max_length=50, verbose_name="メイ")
+    
+    # 4. メールアドレス
+    email = models.EmailField(unique=True, verbose_name="メールアドレス")
+    
+    # 5. 電話番号
+    phone_number = models.CharField(max_length=15, blank=True, null=True, verbose_name="電話番号")
+    
+    # 6. タスクタグ -> データベースには保存せず、メソッド(get_tags)で動的に取得する設計にします
+    
+    # 7. 所持しているタスク -> Taskモデル側からの逆参照(user.assigned_tasks)で取得するためフィールド不要
+    
+    # 9. 権限 (役割)
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='employee', verbose_name="権限")
+    
+    # 10. 生年月日
+    birth_date = models.DateField(null=True, blank=True, verbose_name="生年月日")
+    
+    # 11. 入社日
+    hire_date = models.DateField(null=True, blank=True, verbose_name="入社日")
+    
+    # 14. 登録日 (作成日時)
+    date_joined = models.DateTimeField(default=timezone.now, verbose_name="登録日")
+
+    # システム管理用フィールド (Django必須)
+    is_active = models.BooleanField(default=True, verbose_name="有効")
+    is_staff = models.BooleanField(default=False, verbose_name="管理サイトアクセス権限")
+
+    # マネージャー設定
+    objects = CustomUserManager()
+
+    # ログインに使用するフィールド
+    USERNAME_FIELD = 'employee_number'
+    # create_superuserの際に追加で入力を求めるフィールド
+    REQUIRED_FIELDS = ['email', 'last_name', 'first_name']
+
+    class Meta:
+        verbose_name = "ユーザー"
+        verbose_name_plural = "ユーザー"
+
+    def __str__(self):
+        return f"{self.last_name} {self.first_name} ({self.employee_number})"
+
+    # --- 案Aの実装: 動的に得意タグを取得するメソッド ---
+    def get_completed_tags(self):
+        """
+        このユーザーが完了したタスクに含まれるタグの一覧を取得する
+        """
+        # 自分が完了に関わったタスクからタグを取得
+        tags = Tag.objects.filter(tasks__completed_users=self).distinct()
+        return tags
+
+
+# --- 3. Tagモデル (変更なし) ---
+class Tag(models.Model):
+    name = models.CharField(max_length=50, unique=True, verbose_name="タグ名")
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name = "タグ"
+        verbose_name_plural = "タグ"
+        ordering = ['name']
+
+
+# --- 4. Taskモデル (Userモデルの参照先を変更) ---
+class Task(models.Model):
+    title = models.CharField(max_length=200, verbose_name="タスク名")
+    due_date = models.DateTimeField(verbose_name="期限")
+    tags = models.ManyToManyField(Tag, blank=True, related_name='tasks', verbose_name="タグ")
+    
+    STATUS_CHOICES = [
+        ('unstarted', '未着手'),
+        ('in_progress', '取り掛かり中'),
+        ('pending_review', '確認待ち'),
+        ('completed', '完了'),
+    ]
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='unstarted', verbose_name="タスク状態")
+    
+    # ★変更: Userモデルをsettings.AUTH_USER_MODELで指定するのがベストプラクティス
+    assigned_users = models.ManyToManyField('tasks.User', related_name='assigned_tasks', blank=True, verbose_name="取り掛かり中の人")
+    
+    notes = models.TextField(blank=True, verbose_name="タスク備考欄")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="作成日時")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="更新日時")
+
+    # ★変更: 完了した人の記録
+    completed_users = models.ManyToManyField('tasks.User', related_name='completed_tasks', blank=True, verbose_name="完了とした人")
+
+    def __str__(self):
+        return self.title
+
+    class Meta:
+        verbose_name = "タスク"
+        verbose_name_plural = "タスク"
+        ordering = ['due_date', 'status']
