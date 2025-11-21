@@ -114,7 +114,7 @@ def task_guide_page(request):
 
 def account_create_page(request):
     if request.method == 'POST':
-        return redirect('tasks:account_create_success')
+        return redirect('account_create_success_page')
     return render(request, 'accounts/account_create.html')
 
 def account_create_success_page(request):
