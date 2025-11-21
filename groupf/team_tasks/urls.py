@@ -1,9 +1,7 @@
-# groupf/tasks/urls.py
 from django.urls import path
 from . import views
 #app_name = 'tasks'
 
-#dii
 urlpatterns = [
     # ルートURL ('/') へのアクセスをviews.top_page関数に紐付ける
     path('', views.top_page, name='top_page'),
@@ -30,7 +28,10 @@ urlpatterns = [
     path('myaccount/', views.account_detail_page, name='account_detail_page'),
     path('logout/', views.account_logout_view_page, name='account_logout_view_page'),
     path('logout/success/', views.account_logout_success_page, name='logout_success'),
-    path('login/', views.account_login_view_page, name='account_login_view_page'), # 仮のログインURL
+    
+    # ★★★ ここを修正: 新しいログインビューに紐付ける ★★★
+    path('login/', views.account_login_view_page, name='account_login_view_page'),
+    
     path('manuals/', views.manual_list, name='manual_list'),
     path('interview-request/', views.interview_request_page, name='interview_request_page'),
     path('interview-advice/', views.interview_advice_menu_page, name='interview_advice_menu_page'),
@@ -38,16 +39,37 @@ urlpatterns = [
     path('manuals/create/', views.manual_create_view, name='manual_create_view'),
     path('manuals/detail/<int:pk>/', views.manual_detail, name='manual_detail'),
     
-    path('interview-request/', views.interview_request_page, name='interview_request_page'),
+    # interview-request は重複していたので片方をコメントアウト
+    # path('interview-request/', views.interview_request_page, name='interview_request_page'),
+    
     # 画面2: 削除対象を選ぶマニュアル一覧ページのURL
     path('manuals/delete/select/', views.manual_delete_select_list, name='manual_delete_select_list'),
     
     # 画面3: 削除前の詳細確認ページのURL
+    # manuals/delete/preview/ は重複していたので片方をコメントアウト
     path('manuals/delete/preview/<int:pk>/', views.manual_delete_preview, name='manual_delete_preview'),
-    path('manuals/delete/preview/<int:pk>/', views.manual_delete_preview, name='manual_delete_preview'),
+    
     # 画面4: 最終確認と削除実行ページのURL
     path('manuals/delete/execute/<int:pk>/', views.manual_delete_execute, name='manual_delete_execute'),
     path('profile/<int:pk>/', views.user_profile_detail, name='user_profile_detail'),
     path('member-list/', views.member_list_view, name='member_list'),
+    
+    # MYタスク関連のURL
+    path('my-tasks/', views.my_tasks_page, name='my_tasks_page'),
+    path('my-tasks/<int:task_id>/transfer/', views.task_transfer_page, name='task_transfer_page'),
 
+    # 1. 初回ログイン画面
+    path('initial-login/', views.initial_login_page, name='initial_login_page'),
+
+    # 2. プロフィール登録画面
+    path('register-profile/', views.profile_registration_page, name='profile_registration_page'),
+
+    # 3. プロフィール登録処理（フォームの送信先）
+    path('process-registration/', views.process_registration, name='process_registration'),
+
+    # パスワードリセット申請画面を表示するためのURL
+    path('password-reset/request/', views.password_reset_request_view, name='password_reset_request'),
+
+    # 上司のダッシュボード画面を表示するためのURL
+    path('manager/dashboard/', views.manager_dashboard_view, name='manager_dashboard'),
 ]
