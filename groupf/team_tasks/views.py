@@ -1,4 +1,3 @@
-<<<<<<< HEAD:groupf/team_tasks/views.py
 # groupf/tasks/views.py
 from django.shortcuts import render, redirect ,get_object_or_404
 from django.contrib.auth import logout # logout関数をインポート
@@ -12,7 +11,7 @@ from django.contrib.auth.models import User # Userモデルをインポート
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag # TaskとTagモデルをインポート
 from datetime import datetime # 日付/時刻の操作に必要 (必要に応じて)
-=======
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.contrib.auth import logout
@@ -24,7 +23,6 @@ from django.contrib.auth.models import User
 import json
 from .forms import TaskRegisterForm
 from datetime import datetime
->>>>>>> 9482f5e0887ea2c6a6f5fd61bb35d28c004dc1c9:groupf/tasks/views.py
 from django.contrib.auth.decorators import login_required
 
 # (このファイル内の他のビュー関数は、簡潔さのために省略しています。
