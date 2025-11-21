@@ -56,4 +56,19 @@ urlpatterns = [
     # MYタスク関連のURL
     path('my-tasks/', views.my_tasks_page, name='my_tasks_page'),
     path('my-tasks/<int:task_id>/transfer/', views.task_transfer_page, name='task_transfer_page'),
+
+    # 1. 初回ログイン画面
+    path('initial-login/', views.initial_login_page, name='initial_login_page'),
+
+    # 2. プロフィール登録画面
+    path('register-profile/', views.profile_registration_page, name='profile_registration_page'),
+
+    # 3. プロフィール登録処理（フォームの送信先）
+    path('process-registration/', views.process_registration, name='process_registration'),
+
+    # パスワードリセット申請画面を表示するためのURL
+    path('password-reset/request/', views.password_reset_request_view, name='password_reset_request'),
+
+    # 上司のダッシュボード画面を表示するためのURL
+    path('manager/dashboard/', views.manager_dashboard_view, name='manager_dashboard'),
 ]

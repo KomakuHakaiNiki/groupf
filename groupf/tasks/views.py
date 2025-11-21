@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse
 from django.contrib.auth import logout
 from django.contrib import messages
 from django.conf import settings
@@ -374,3 +375,86 @@ def login_page(request):
         'form': form
     }
     return render(request, 'accounts/login.html', context)
+
+def initial_login_page(request):
+    """
+    1. 初回ログイン画面を表示するビュー
+    """
+    # 実際にはここで認証処理を行いますが、今回は単純にテンプレートを表示します。
+    # もしPOSTリクエストでID/Passが送られてきたら認証し、成功したら次のページへリダイレクトします。
+    if request.method == 'POST':
+        # employee_id = request.POST.get('employee_id')
+        # password = request.POST.get('password')
+        # user = authenticate(username=employee_id, password=password)
+        # if user is not None and user.profile.is_first_login:
+        #     login(request, user)
+        #     return redirect('profile_registration_page')
+        # else:
+        #     # エラーメッセージなどを追加
+        #     pass
+        
+        # 今回は画面遷移のデモとして、GETリクエストで次の画面に遷移させているので
+        # ここでの処理はシンプルにします。
+        pass
+        
+    return render(request, 'newemployee/initial_login.html')
+
+
+def profile_registration_page(request):
+    """
+    2. プロフィール登録画面を表示するビュー
+    """
+    # ログインしていないユーザーはアクセスできないようにする等の制御をここに書きます。
+    # @login_required デコレータを使うのが一般的です。
+    return render(request, 'newemployee/profile_registration.html')
+
+def process_registration(request):
+    """
+    3. プロフィール情報を受け取り、DBに保存するビュー
+    """
+    if request.method == 'POST':
+        try:
+            # ログインしているユーザーオブジェクトを取得
+            # user = request.user 
+            
+            # (デモ用) 実際には↑を使いますが、ここでは仮のユーザーを取得します
+            user, created = User.objects.get_or_create(username="testuser_01")
+            
+            # POSTデータから情報を取得
+            user.last_name = request.POST.get('last_name')
+            user.first_name = request.POST.get('first_name')
+            user.email = request.POST.get('email')
+            
+            # Userモデルにない追加情報は、関連するProfileモデルなどに保存します
+            # (例: user.profile.last_name_kana = request.POST.get('last_name_kana'))
+            
+            # ここで取得した他の情報（カナ氏名、生年月日、電話番号など）も
+            # 同様にモデルにセットしていきます。
+            
+            # データを保存
+            user.save()
+            
+            # (例: user.profile.save())
+            
+            # is_first_login フラグを False に更新して、次回以降このページに来ないようにする
+            # user.profile.is_first_login = False
+            # user.profile.save()
+            
+            # 成功したことを示すJSONを返す
+            return JsonResponse({'status': 'success', 'message': 'プロフィールが正常に登録されました。'})
+
+        except Exception as e:
+            # エラーが発生した場合
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+    # POST以外のメソッドでアクセスされた場合はエラーを返す
+    return JsonResponse({'status': 'error', 'message': '無効なリクエストです。'}, status=405)
+
+def password_reset_request_view(request):
+    """パスワードリセット申請画面を表示するだけのビュー"""
+    return render(request, 'accounts/password_reset_request.html')
+
+
+def manager_dashboard_view(request):
+    """上司のダッシュボード画面を表示するだけのビュー"""
+    return render(request, 'tasks/manager_dashboard.html')
