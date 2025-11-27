@@ -1,32 +1,48 @@
-# tasks/admin.py (例)
 from django.contrib import admin
-from .models import Task, Tag  #, Project Tagもインポート
+from .models import (
+    User, Department, Task, Tag, 
+    RoleMaster, TaskStatusMaster, 
+    Manual, ManualStatusMaster, ManualVisibilityMaster,
+    Consultation, ConsultationStatusMaster,
+    Interview, InterviewStatusMaster,
+    ScheduleEvent, ScheduleEventTypeMaster,
+    Notification, NotificationTypeMaster
+)
+
+# --- マスタテーブルの登録 ---
+@admin.register(RoleMaster)
+class RoleMasterAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code')
+
+@admin.register(TaskStatusMaster)
+class TaskStatusMasterAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'order')
+    ordering = ('order',)
+
+# ... 他のマスタも同様に登録 ...
+admin.site.register(ConsultationStatusMaster)
+admin.site.register(ManualStatusMaster)
+admin.site.register(ManualVisibilityMaster)
+admin.site.register(ScheduleEventTypeMaster)
+admin.site.register(InterviewStatusMaster)
+admin.site.register(NotificationTypeMaster)
+
+# --- メインモデルの登録 ---
+@admin.register(User)
+class UserAdmin(admin.ModelAdmin):
+    list_display = ('employee_number', 'last_name', 'first_name', 'department', 'role')
+    list_filter = ('department', 'role', 'is_active')
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
-    list_display = ('title', 'get_assigned_users', 'get_tags', 'due_date', 'status', 'created_at')
-    list_filter = ('status', 'tags', 'assigned_users')
-    search_fields = ('title', 'notes', 'tags__name', 'assigned_users__username')
-    date_hierarchy = 'created_at'
+    list_display = ('title', 'status', 'due_date', 'requested_by')
+    list_filter = ('status', 'tags')
 
-    # ManyToManyフィールドはlist_displayに直接指定できないため、メソッドで表示
-    def get_assigned_users(self, obj):
-        return ", ".join([user.username for user in obj.assigned_users.all()])
-    get_assigned_users.short_description = '担当者'
-
-    def get_tags(self, obj):
-        return ", ".join([tag.name for tag in obj.tags.all()])
-    get_tags.short_description = 'タグ'
-
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    pass
 
 @admin.register(Tag) # Tagモデルも登録
 class TagAdmin(admin.ModelAdmin):
     list_display = ('name',)
     search_fields = ('name',)
-
-# Projectモデルの登録 (もしあれば)
-# @admin.register(Project)
-# class ProjectAdmin(admin.ModelAdmin):
-#     list_display = ('name', 'leader', 'created_at')
-#     list_filter = ('leader',)
-#     search_fields = ('name', 'description')

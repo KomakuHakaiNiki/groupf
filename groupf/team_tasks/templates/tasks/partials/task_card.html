@@ -13,7 +13,7 @@
      data-tags="{% for tag in task.tags.all %}#{{ tag.name }} {% endfor %}"
      data-notes="{{ task.notes }}"
      data-created="{{ task.created_at|date:'Y/m/d' }}"
-     data-status="{{ task.status }}"
+     data-status="{{ task.status.code }}"
      {# ★追加: ログインユーザーが担当者に含まれているか #}
      data-is-assignee="{% if request.user in task.assigned_users.all %}true{% else %}false{% endif %}"
      {# ★追加: ログインユーザーが既に完了を押しているか #}

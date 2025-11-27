@@ -4,7 +4,7 @@ from django.contrib.auth import logout # logout関数をインポート
 from django.contrib import messages # メッセージフレームワークをインポート
 from django.conf import settings # settings.pyからAPIキーを読み込む
 from django.shortcuts import render, redirect, get_object_or_404 # get_object_or_404をインポート
-from .models import Task, Tag # Manual
+from .models import Task, Tag,TaskStatusMaster, RoleMaster # Manual
 import google.generativeai as genai # Gemini SDKをインポート
 from django.contrib.auth.models import User # Userモデルをインポート
 
@@ -24,6 +24,20 @@ import json
 from .forms import TaskRegisterForm
 from datetime import datetime
 from django.contrib.auth.decorators import login_required
+
+
+# --- Gemini API設定 (変更なし) ---
+genai.configure(api_key=settings.GEMINI_API_KEY)
+model = genai.GenerativeModel('gemini-1.5-flash-latest')
+
+TAG_GENERATION_PROMPT_TEMPLATE = """
+以下のタスク名から、ハッシュタグ形式で20個以内の関連タグを生成してください。
+タグには必ず #難易度 (高、中、低) のいずれか一つを含めてください。
+例: 議事録の製作
+出力: #議事録 #文章作成 #ドキュメント作成 #ビジネス文書 #情報整理 #効率化 #会議 #記録 #難易度中
+タスク名: {task_title}
+出力:
+"""
 
 # (このファイル内の他のビュー関数は、簡潔さのために省略しています。
 # 実際には top_page, task_assign など他の関数もこのファイルに存在します。)
@@ -58,70 +72,127 @@ def task_assign_page(request):
     return render(request, 'tasks/task_assign.html', context)
 
 def task_board_page(request):
-    tasks = Task.objects.all().prefetch_related('assigned_users', 'tags')
+    """
+    タスクボード表示
+    ★修正: status__code を使ってフィルタリングする
+    """
+    tasks = Task.objects.all().prefetch_related('assigned_users', 'tags', 'status')
+
     context = {
         'page_title': 'タスクボード',
-        'tasks_unstarted': tasks.filter(status='unstarted'),
-        'tasks_in_progress': tasks.filter(status='in_progress'),
-        'tasks_pending': tasks.filter(status='pending_review'),
-        'tasks_completed': tasks.filter(status='completed'),
+        # マスタテーブルの code フィールドで検索します
+        'tasks_unstarted': tasks.filter(status__code='unstarted'),
+        'tasks_in_progress': tasks.filter(status__code='in_progress'),
+        'tasks_pending': tasks.filter(status__code='pending_review'),
+        'tasks_completed': tasks.filter(status__code='completed'),
     }
     return render(request, 'tasks/task_board.html', context)
 
+def task_register_page(request):
+    """
+    タスク登録
+    ★修正: status に文字列ではなく、マスタテーブルのオブジェクトをセットする
+    """
+    if request.method == 'POST':
+        form = TaskRegisterForm(request.POST)
+        if form.is_valid():
+            task = form.save(commit=False)
+            
+            # Geminiタグ生成
+            task_title = task.title
+            generated_tags_str = generate_tags_with_gemini(task_title)
+            tag_names = [name.strip().lstrip('#') for name in generated_tags_str.split() if name.strip().startswith('#')]
+            
+            # ★修正ポイント: ステータスの初期値をマスタから取得
+            try:
+                unstarted_status = TaskStatusMaster.objects.get(code='unstarted')
+                task.status = unstarted_status
+            except TaskStatusMaster.DoesNotExist:
+                # マスタデータが無い場合の安全策（エラーにするか、とりあえずNoneにするか）
+                messages.error(request, 'システムエラー: タスク状態マスタ(unstarted)が見つかりません。')
+                return redirect('task_register_page')
+
+            # 一度保存
+            task.save()
+
+            # タグ保存
+            for tag_name in tag_names:
+                tag, created = Tag.objects.get_or_create(name=tag_name)
+                task.tags.add(tag)
+
+            # 依頼者設定（ログインしていれば）
+            if request.user.is_authenticated:
+                task.requested_by = request.user
+            
+            task.save()
+
+            messages.success(request, 'タスクの登録が完了しました！')
+            return redirect('task_register_page')
+        else:
+            messages.error(request, '入力内容にエラーがあります。')
+    else:
+        form = TaskRegisterForm()
+
+    context = {
+        'page_title': 'タスク登録',
+        'form': form,
+    }
+    return render(request, 'tasks/task_register.html', context)
+
 @login_required
 def assign_task_to_self(request, task_id):
+    """
+    自分に割り当てて着手中にする
+    ★修正: ステータス比較と更新をマスタ対応に変更
+    """
     task = get_object_or_404(Task, id=task_id)
+    
     task.assigned_users.add(request.user)
-    if task.status == 'unstarted':
-        task.status = 'in_progress'
+    
+    # ステータスが「未着手」なら「着手中」へ
+    # task.status はオブジェクトなので、task.status.code で比較
+    if task.status and task.status.code == 'unstarted':
+        try:
+            in_progress_status = TaskStatusMaster.objects.get(code='in_progress')
+            task.status = in_progress_status
+        except TaskStatusMaster.DoesNotExist:
+            pass # マスタがない場合はステータス変更をスキップ
+    
     task.save()
     messages.success(request, f'タスク「{task.title}」に着手しました！')
     return redirect('task_board_page')
 
 @login_required
 def complete_task_by_user(request, task_id):
+    """
+    完了処理
+    ★修正: ステータス更新をマスタ対応に変更
+    """
     task = get_object_or_404(Task, id=task_id)
+    
     if request.user not in task.assigned_users.all():
-        messages.error(request, 'あなたはこのタスクの担当者ではありません。')
         return redirect('task_board_page')
+
     task.completed_users.add(request.user)
+    task.save()
+
     assigned_set = set(task.assigned_users.all())
     completed_set = set(task.completed_users.all())
+    
     if assigned_set.issubset(completed_set):
-        task.status = 'pending_review'
-        msg = f'タスク「{task.title}」は全員の作業が完了し、確認待ちになりました！'
+        # 全員完了 -> 確認待ちへ
+        try:
+            pending_status = TaskStatusMaster.objects.get(code='pending_review')
+            task.status = pending_status
+            messages.success(request, f'タスク「{task.title}」は全員完了し、確認待ちになりました！')
+        except TaskStatusMaster.DoesNotExist:
+            messages.error(request, 'ステータスマスタが見つかりません。')
     else:
         remaining = len(assigned_set) - len(completed_set.intersection(assigned_set))
-        msg = f'タスク「{task.title}」のあなたの作業を完了しました。（他 {remaining} 名の完了待ち）'
-    task.save()
-    messages.success(request, msg)
-    return redirect('task_board_page')
+        messages.success(request, f'タスク「{task.title}」のあなたの作業を完了しました。（他 {remaining} 名待ち）')
 
-def task_register_page(request):
-    if request.method == 'POST':
-        form = TaskRegisterForm(request.POST)
-        if form.is_valid():
-            task = form.save(commit=False)
-            task_title = task.title
-            generated_tags_str = generate_tags_with_gemini(task_title)
-            tag_names = [name.strip().lstrip('#') for name in generated_tags_str.split() if name.strip().startswith('#')]
-            task.save()
-            for tag_name in tag_names:
-                tag, created = Tag.objects.get_or_create(name=tag_name)
-                task.tags.add(tag)
-            task.status = 'unstarted' 
-            task.save()
-            messages.success(request, 'タスクの登録が完了しました！')
-            return redirect('task_register_page')
-        else:
-            messages.error(request, '入力内容にエラーがあります。ご確認ください。')
-    else:
-        form = TaskRegisterForm()
-    context = {
-        'page_title': 'タスク登録',
-        'form': form,
-    }
-    return render(request, 'tasks/task_register.html', context)
+    task.save()
+    return redirect('task_board_page')
 
 def task_guide_page(request):
     context = { 'page_title': 'タスクガイド' }
