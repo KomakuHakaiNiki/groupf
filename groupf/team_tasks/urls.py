@@ -81,4 +81,5 @@ urlpatterns = [
 
     # 上司のダッシュボード画面を表示するためのURL
     path('manager/dashboard/', views.manager_dashboard_view, name='manager_dashboard'),
+    path('inbox/', views.my_tasks_view, name='inbox'),
 ]

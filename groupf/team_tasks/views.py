@@ -738,3 +738,27 @@ class CustomLoginView(LoginView):
         # ランダムに1つ選んでテンプレートに渡す
         context['daily_quote'] = random.choice(quotes)
         return context
+    
+def my_tasks_view(request):
+    # 画像の内容を再現するためのダミーデータ
+    task_groups = {
+        '今日': [
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/28'},
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/28'},
+        ],
+        '昨日': [
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/27'},
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/27'},
+        ],
+        '今週': [
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/27'},
+            {'title': '○○依頼のお願い', 'desc': '○○を作成してください', 'priority': '高', 'date': '2025/11/27'},
+        ]
+    }
+
+    context = {
+        'task_groups': task_groups
+    }
+    
+    # ↓ この return もインデントして関数の中に入れます
+    return render(request, 'tasks/inbox.html', context)
