@@ -6,12 +6,12 @@ from django.conf import settings # settings.pyからAPIキーを読み込む
 from django.shortcuts import render, redirect, get_object_or_404 # get_object_or_404をインポート
 from .models import Task, Tag,TaskStatusMaster, RoleMaster # Manual
 import google.generativeai as genai # Gemini SDKをインポート
-from django.contrib.auth.models import User # Userモデルをインポート
+from django.views.decorators.http import require_POST
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
-from .models import Task, Tag # TaskとTagモデルをインポート
+from .models import Task, Tag,User # TaskとTagモデルをインポート
 from datetime import datetime # 日付/時刻の操作に必要 (必要に応じて)
-
+from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.contrib.auth import logout
@@ -19,12 +19,14 @@ from django.contrib import messages
 from django.conf import settings
 from .models import Task, Tag, Manual
 import google.generativeai as genai
-from django.contrib.auth.models import User
+
 import json
 from .forms import TaskRegisterForm
 from datetime import datetime
 from django.contrib.auth.decorators import login_required
 
+import random
+from django.contrib.auth.views import LoginView
 
 # --- Gemini API設定 (変更なし) ---
 genai.configure(api_key=settings.GEMINI_API_KEY)
@@ -42,13 +44,14 @@ TAG_GENERATION_PROMPT_TEMPLATE = """
 # (このファイル内の他のビュー関数は、簡潔さのために省略しています。
 # 実際には top_page, task_assign など他の関数もこのファイルに存在します。)
 
+@login_required
 def top_page(request):
     """
     トップページを表示するビュー
     """
     context = {}
     return render(request, 'index.html', context)
-
+    
 def task_assign(request):
     context = {}
     return render(request, 'tasks/task_assign.html', context)
@@ -65,11 +68,172 @@ def management_support_page(request):
         'page_title': 'マネジメント支援'
     }
     return render(request, 'tasks/management_support.html', context)
+@login_required
 def task_assign_page(request):
+    """
+    タスク割り当て画面（初期表示）
+    """
     context = {
-        'page_title': 'タスク割り当て'
+        'page_title': 'タスク割り当て',
     }
     return render(request, 'tasks/task_assign.html', context)
+
+
+@login_required
+def api_search_tasks(request):
+    """
+    【API】タスク検索機能
+    検索ワードを受け取り、割り当て可能なタスク一覧をJSONで返す
+    """
+    keyword = request.GET.get('keyword', '')
+    
+    # 検索対象: 「確認待ち」「完了」以外のタスク
+    # つまり「未着手」か「着手中」 (マスタのコードで指定)
+    target_statuses = ['unstarted', 'in_progress']
+    
+    tasks = Task.objects.filter(
+        status__code__in=target_statuses
+    ).select_related('status').prefetch_related('tags')
+
+    if keyword:
+        # タスク名で部分一致検索
+        tasks = tasks.filter(title__icontains=keyword)
+
+    # JSON形式に変換して返す
+    data = []
+    for task in tasks:
+        data.append({
+            'id': task.id,
+            'title': task.title,
+            'status': task.status.name,
+            'due_date': task.due_date.strftime('%Y-%m-%dT%H:%M') if task.due_date else '',
+            'tags': [tag.name for tag in task.tags.all()],
+            'notes': task.notes,
+        })
+    
+    return JsonResponse({'tasks': data})
+
+
+@login_required
+def api_recommend_users(request):
+    """
+    【API】ユーザー推奨・検索機能
+    タスクIDまたはユーザー名を受け取り、マッチするユーザーリストを返す
+    """
+    task_id = request.GET.get('task_id')
+    user_name_keyword = request.GET.get('user_name', '')
+    
+    # 全ユーザー（一応、有効な社員のみ）
+    users = User.objects.filter(is_active=True).prefetch_related('assigned_tasks')
+
+    # 1. 名前での絞り込み（入力がある場合）
+    if user_name_keyword:
+        users = users.filter(
+            Q(last_name__icontains=user_name_keyword) | 
+            Q(first_name__icontains=user_name_keyword)
+        )
+
+    # 2. タスクとのマッチング計算
+    user_data = []
+    
+    target_task_tags = []
+    if task_id:
+        try:
+            task = Task.objects.get(id=task_id)
+            target_task_tags = list(task.tags.all())
+        except Task.DoesNotExist:
+            pass
+
+    for user in users:
+        # A. 現在抱えている仕事の数（着手中のみ）
+        current_load = user.assigned_tasks.filter(status__code='in_progress').count()
+        
+        # B. タグの一致数（過去の完了タスクから動的に取得したタグと比較）
+        match_count = 0
+        if target_task_tags:
+            # ユーザーが得意なタグ（完了済みタスクのタグ）を取得
+            user_skill_tags = user.get_completed_tags()
+            # 今回のタスクのタグが、得意タグの中にいくつ含まれているか
+            for tag in target_task_tags:
+                if tag in user_skill_tags:
+                    match_count += 1
+        
+        user_data.append({
+            'id': user.id,
+            'name': f"{user.last_name} {user.first_name}",
+            'avatar_url': user.avatar.url if user.avatar else None, # 画像URL
+            'current_load': current_load,
+            'match_count': match_count,
+            'department': user.department.name if user.department else "未所属",
+        })
+
+    # 3. ソート（並び替え）
+    # 優先順位1: マッチ数が多い順 (降順)
+    # 優先順位2: 抱えている仕事が少ない順 (昇順)
+    user_data.sort(key=lambda x: (-x['match_count'], x['current_load']))
+
+    return JsonResponse({'users': user_data})
+
+
+@require_POST
+@login_required
+def api_execute_assignment(request):
+    """
+    【API】タスク割り当て実行
+    """
+    try:
+        data = json.loads(request.body)
+        task_id = data.get('task_id')
+        user_id = data.get('user_id')
+        new_due_date = data.get('due_date')
+        notes = data.get('notes')
+
+        task = Task.objects.get(id=task_id)
+        user = User.objects.get(id=user_id)
+
+        # 1. 担当者に追加
+        task.assigned_users.add(user)
+        
+        # 2. 期限の更新（変更があれば）
+        if new_due_date:
+            task.due_date = new_due_date
+            
+        # 3. 備考の追記（上書きではなく追記にする例）
+        if notes:
+            if task.notes:
+                task.notes += f"\n\n【割当指示】{notes}"
+            else:
+                task.notes = notes
+
+        # 4. ステータスを「着手中」に変更（未着手だった場合）
+        if task.status.code == 'unstarted':
+            try:
+                in_progress = TaskStatusMaster.objects.get(code='in_progress')
+                task.status = in_progress
+            except:
+                pass
+
+        task.save()
+
+        # 5. 通知の作成
+        from .models import Notification, NotificationTypeMaster
+        try:
+            type_assign = NotificationTypeMaster.objects.get(code='task_assign')
+            Notification.objects.create(
+                recipient=user,
+                title="新しいタスクが割り当てられました",
+                message=f"タスク「{task.title}」の担当に指名されました。",
+                notification_type=type_assign,
+                related_object_id=task.id,
+                link_url='/task-board/' # タスクボードへ誘導
+            )
+        except Exception as e:
+            print(f"通知作成エラー: {e}")
+
+        return JsonResponse({'status': 'success', 'message': f'{user.last_name}さんに割り当てました'})
+
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
 def task_board_page(request):
     """
@@ -216,13 +380,10 @@ def account_detail_page(request):
     return render(request, 'accounts/account_detail.html')
 
 def account_logout_view_page(request):
-    return redirect('logout_success')
+     return redirect('logout_success')
 
 def account_logout_success_page(request):
-    return render(request, 'accounts/account_logout_success.html')
-
-def account_login_view_page(request):
-    return render(request, 'accounts/login.html')
+     return render(request, 'accounts/account_logout_success.html')
 def manual_list(request):
     context = {} 
     return render(request, 'manual/manual_list.html', context)
@@ -461,6 +622,16 @@ def login_page(request):
     }
     return render(request, 'accounts/login.html', context)
 
+# ログアウト処理
+def account_logout_view_page(request):
+    logout(request)
+    # ログアウト成功画面へリダイレクト
+    return redirect('logout_success') 
+
+# ログアウト成功画面表示
+def account_logout_success_page(request):
+    return render(request, 'accounts/account_logout_success.html')
+
 def initial_login_page(request):
     """
     1. 初回ログイン画面を表示するビュー
@@ -543,3 +714,27 @@ def password_reset_request_view(request):
 def manager_dashboard_view(request):
     """上司のダッシュボード画面を表示するだけのビュー"""
     return render(request, 'tasks/manager_dashboard.html')
+
+class CustomLoginView(LoginView):
+    template_name = 'accounts/login.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        
+        # ここに「気の利いたワード」のリストを作ります
+        quotes = [
+            "今日の積み重ねが、未来の自分を楽にします。",
+            "完璧を目指すより、まずは終わらせよう。",
+            "休息も立派な仕事の一部です。",
+            "Ctrl + S はこまめにね。",
+            "困ったときは、周りを頼ってもいいんです。",
+            "焦らず、一歩ずつ進みましょう。",
+            "今日のあなたは、昨日より賢くなっている。",
+            "タスクの完了は、心の完了。",
+            "「忙しい」を「充実している」と言い換えてみる。",
+            "とりあえず、コーヒーでも飲みませんか？",
+        ]
+        
+        # ランダムに1つ選んでテンプレートに渡す
+        context['daily_quote'] = random.choice(quotes)
+        return context

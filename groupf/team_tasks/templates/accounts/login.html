@@ -6,24 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>マイページログイン</title>
     <style>
-        /* (body, .sidebar, .login-form-container などのスタイルは変更なし) */
         body { margin: 0; display: flex; height: 100vh; font-family: sans-serif; }
         .sidebar { width: 35%; max-width: 450px; background-color: #1A6977; color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
         .sidebar-title { font-size: 3em; font-weight: 500; text-align: center; line-height: 1.5; }
         .login-form-container { flex-grow: 1; display: flex; justify-content: center; align-items: center; padding: 40px; }
         
-        /* ★★★ ここからが修正箇所 ★★★ */
-        
+        /* ★★★ Flexboxレイアウト修正 ★★★ */
         .login-form {
             width: 100%;
             max-width: 360px;
-            /* Flexboxコンテナとして設定 */
             display: flex;
-            flex-direction: column; /* 要素を縦に並べる */
-            gap: 20px; /* 各要素の間のスペース */
+            flex-direction: column;
+            gap: 20px; /* 要素間の余白を一括管理 */
         }
         
-        /* 入力ボックスのスタイル */
+        /* 入力ボックス */
         .form-field {
             width: 100%;
             padding: 15px;
@@ -31,12 +28,11 @@
             border-radius: 4px;
             box-sizing: border-box;
             font-size: 1em;
-            /* margin-bottom は gap で管理するため不要に */
         }
         
-        /* ボタンのスタイル */
+        /* ログインボタン (aタグからbuttonタグに変更するためスタイル調整) */
         .login-button {
-            width: 100%; /* 親要素(flexコンテナ)いっぱいに広がる */
+            width: 100%;
             padding: 15px;
             background-color: #f0f0f0;
             border: 1px solid #ccc;
@@ -44,10 +40,15 @@
             font-size: 1.1em;
             color: #555;
             cursor: pointer;
-            box-sizing: border-box; /* 念のため維持 */
+            box-sizing: border-box;
             text-align: center;
             text-decoration: none;
-            /* margin-top は gap で管理するため不要に */
+            /* buttonタグ特有のデフォルトスタイルをリセット */
+            font-family: inherit; 
+            appearance: none;
+        }
+        .login-button:hover {
+            background-color: #e0e0e0;
         }
 
         .password-reset-link {
@@ -55,10 +56,9 @@
             font-size: 0.9em;
             color: #777;
             text-decoration: none;
-            /* margin-top は gap で管理するため不要に */
         }
 
-        /* エラーメッセージのスタイル */
+        /* エラーメッセージ */
         .error-messages {
             list-style: none; padding: 0; margin: 0;
         }
@@ -67,33 +67,68 @@
             padding: 10px; background-color: #ffe8e8; border-radius: 4px;
         }
 
-        /* ★★★ ここまで修正 ★★★ */
+        /* サイドバー内のメッセージスタイル */
+        .quote-area {
+            margin-top: 3rem;
+            padding: 0 20px;
+            text-align: center;
+            opacity: 0.9;
+        }
+        .quote-area p {
+            font-size: 1rem;
+            font-style: italic; /* 斜体にして雰囲気出し */
+            line-height: 1.6;
+            border-top: 1px solid rgba(255,255,255,0.3); /* 上に薄い線 */
+            padding-top: 1.5rem;
+            font-family: "Yu Mincho", serif; /* 明朝体でおしゃれに */
+        }
     </style>
 </head>
 <body>
     <div class="sidebar">
         <h1 class="sidebar-title">マイページ<br>ログイン</h1>
+
+        {# ★★★ ここに追加：ランダムワード表示エリア ★★★ #}
+        <div class="quote-area">
+            <p>
+                <i class="fas fa-quote-left me-2"></i>
+                {{ daily_quote }}
+            </p>
+        </div>
+        {# ★★★ ここまで ★★★ #}
     </div>
 
     <div class="login-form-container">
-        {# ★★★ HTML構造もシンプルに修正 ★★★ #}
-        <form method="post" class="login-form">
+        
+        {# ★★★ 修正: action属性を追加（通常は空でもOKですが、明示的に現在のURLにPOST） ★★★ #}
+        <form method="post" class="login-form" action="">
             {% csrf_token %}
 
-            {% if messages %}
+            {# フォーム全体のエラー（ID/パスワード不一致など）を表示 #}
+            {% if form.non_field_errors %}
                 <ul class="error-messages">
-                    {% for message in messages %}
-                        <li class="{{ message.tags }}">{{ message }}</li>
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
                     {% endfor %}
                 </ul>
             {% endif %}
             
-            <input type="text" name="{{ form.employee_id.name }}" class="form-field" placeholder="社員番号">
-            <input type="password" name="{{ form.password.name }}" class="form-field" placeholder="パスワード">
+            {# --- 入力フィールド --- #}
+            {# DjangoのLoginViewは 'username' という名前でID(社員番号)を受け取ります #}
+            <input type="text" name="username" class="form-field" placeholder="社員番号" required autofocus>
             
-            <a href="{% url 'top_page' %}" class="login-button">ログイン</a>
+            <input type="password" name="password" class="form-field" placeholder="パスワード" required>
+            
+            {# --- ログインボタン --- #}
+            {# ★重要修正: <a>タグではなく <button>タグで submit します #}
+            <button type="submit" class="login-button">ログイン</button>
 
-            <a href="{% url 'password_reset_request' %}" class="password-reset-link">パスワードをお忘れの方はこちら&gt;&gt;&gt;</a>
+            {# パスワードリセット画面へのリンク #}
+            {# まだURL設定がない場合は href="#" にしておいてください #}
+            <a href="#" class="password-reset-link">パスワードをお忘れの方はこちら&gt;&gt;&gt;</a>
+            
+            {# ログイン後のリダイレクト先指定 (hidden input) #}
+            <input type="hidden" name="next" value="{{ next }}">
         </form>
     </div>
 </body>

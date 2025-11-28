@@ -13,14 +13,15 @@
 </head>
 <body>
     <div class="app-container">
-        {% include 'partials/_header.html' %}
-        {% include 'partials/_sidebar.html' %}
+        {% if user.is_authenticated %}
+            {% include 'partials/_header.html' %}
+            {% include 'partials/_sidebar.html' %}
+        {% endif %}
+            <!-- ★★★★★ オーバーレイ要素は不要です ★★★★★ -->
 
-        <!-- ★★★★★ オーバーレイ要素は不要です ★★★★★ -->
-
-        <main class="main-content">
-            {% block content %}{% endblock %}
-        </main>
+            <main class="main-content">
+                {% block content %}{% endblock %}
+            </main>
     </div>
     <script src="{% static 'tasks/js/script.js' %}"></script>
     {% include 'partials/messages.html' %}

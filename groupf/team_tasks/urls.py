@@ -1,12 +1,20 @@
 from django.urls import path
 from . import views
+from django.contrib.auth import views as auth_views # 追加
+from team_tasks.views import CustomLoginView
 #app_name = 'tasks'
 
 urlpatterns = [
     # ルートURL ('/') へのアクセスをviews.top_page関数に紐付ける
     path('', views.top_page, name='top_page'),
 
-    path('task_assign/', views.task_assign, name='task_assign'),
+    # タスク割り当て画面
+    path('task-assign/', views.task_assign_page, name='task_assign_page'),
+    # API
+    path('api/search-tasks/', views.api_search_tasks, name='api_search_tasks'),
+    path('api/recommend-users/', views.api_recommend_users, name='api_recommend_users'),
+    path('api/execute-assignment/', views.api_execute_assignment, name='api_execute_assignment'),
+
     path('task_board/', views.task_board, name='task_board'),
     path('task_register/', views.task_register, name='task_register'),
     path('management/', views.management_support_page, name='management_support_page'),
@@ -25,13 +33,14 @@ urlpatterns = [
     path('account/create/success/', views.account_create_success_page, name='account_create_success_page'),
     path('account/', views.account_management_page, name='account_management_page'),
     path('accounts/', views.account_list_page, name='account_list_page'),
-    path('myaccount/', views.account_detail_page, name='account_detail_page'),
+    path('accounts/profile/', views.account_detail_page, name='account_detail_page'),
+
+    # ★追加: ログインログアウト機能
+    # template_name で先ほど作ったHTMLを指定します
+    path('login/', CustomLoginView.as_view(), name='login'),
     path('logout/', views.account_logout_view_page, name='account_logout_view_page'),
     path('logout/success/', views.account_logout_success_page, name='logout_success'),
-    
-    # ★★★ ここを修正: 新しいログインビューに紐付ける ★★★
-    path('login/', views.account_login_view_page, name='account_login_view_page'),
-    
+
     path('manuals/', views.manual_list, name='manual_list'),
     path('interview-request/', views.interview_request_page, name='interview_request_page'),
     path('interview-advice/', views.interview_advice_menu_page, name='interview_advice_menu_page'),

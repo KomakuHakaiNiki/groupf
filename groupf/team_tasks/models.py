@@ -183,6 +183,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True, verbose_name="メールアドレス")
     phone_number = models.CharField(max_length=15, blank=True, null=True, verbose_name="電話番号")
     
+    # upload_to='avatars/' は media/avatars/ フォルダに保存されます
+    avatar = models.ImageField(upload_to='avatars/', null=True, blank=True, verbose_name="アイコン画像")
+    
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="所属グループ")
     
     # ★修正: CHOICESをForeignKeyに変更
