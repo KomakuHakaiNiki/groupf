@@ -21,6 +21,7 @@ from .models import Task, Tag, Manual
 import google.generativeai as genai
 
 import json
+from django.db.models import Q
 from .forms import TaskRegisterForm
 from datetime import datetime
 from django.contrib.auth.decorators import login_required
@@ -48,9 +49,84 @@ TAG_GENERATION_PROMPT_TEMPLATE = """
 def top_page(request):
     """
     トップページを表示するビュー
+    マネージャーの場合は、部下のタスク状況を集計したダッシュボードを表示する
     """
-    context = {}
-    return render(request, 'index.html', context)
+    
+    # ユーザーの権限コードを取得
+    role_code = request.user.role.code if request.user.role else None
+
+    # --- マネージャー (manager) または 管理者 (admin) の場合 ---
+    if role_code == 'manager' or role_code == 'admin':
+        
+        # 1. 表示対象のメンバーを取得 (自分以外のアクティブなユーザー)
+        # ※必要に応じて department で絞り込むなどしてください
+        members = User.objects.filter(is_active=True).exclude(id=request.user.id)
+        
+        dashboard_data = []
+
+        for member in members:
+            # --- 基本情報 ---
+            # スキル: 完了済みタスクのタグ上位3つを取得
+            skills = [tag.name for tag in member.get_completed_tags()][:3]
+            
+            # 等級: Roleの名前を入れる (例: 一般社員)
+            grade = member.role.name if member.role else "-"
+
+            # --- タスク集計 ---
+            # 完了以外のタスクを取得
+            active_tasks = member.assigned_tasks.exclude(status__code='completed')
+            
+            own_tasks = []     # 自作 (自分が依頼者、または依頼者なし)
+            request_tasks = [] # 依頼 (他人が依頼者)
+            difficulty_counts = {'high': 0, 'mid': 0, 'low': 0}
+
+            for task in active_tasks:
+                # 期限 (YYYY-MM-DD形式文字列に変換)
+                deadline_str = task.due_date.strftime('%Y-%m-%d') if task.due_date else ''
+                
+                # 自作 vs 依頼 の判定
+                if task.requested_by and task.requested_by != member:
+                    request_tasks.append({'deadline': deadline_str})
+                else:
+                    own_tasks.append({'deadline': deadline_str})
+
+                # 難易度の集計 (タグ名に「難易度」が含まれるか判定)
+                task_tags = [t.name for t in task.tags.all()]
+                is_high = any('難易度高' in t or '高' in t for t in task_tags if '難易度' in t)
+                is_mid = any('難易度中' in t or '中' in t for t in task_tags if '難易度' in t)
+                is_low = any('難易度低' in t or '低' in t for t in task_tags if '難易度' in t)
+
+                if is_high: difficulty_counts['high'] += 1
+                elif is_mid: difficulty_counts['mid'] += 1
+                elif is_low: difficulty_counts['low'] += 1
+                else:
+                    difficulty_counts['mid'] += 1 # デフォルト
+
+            # JSに渡すデータ構造を作成
+            dashboard_data.append({
+                'id': member.id,
+                'name': f"{member.last_name} {member.first_name}",
+                'grade': grade,
+                'skills': skills,
+                'tasks': {
+                    'own': own_tasks,
+                    'request': request_tasks,
+                    'difficulty': difficulty_counts
+                }
+            })
+
+        context = {
+            'page_title': 'チームダッシュボード',
+            'members_json': json.dumps(dashboard_data, ensure_ascii=False)
+        }
+        # 提示された index.html を使います
+        return render(request, 'index.html', context)
+    
+    else:
+        # --- 一般社員の場合 ---
+        # 既存の index.html のロジックがあればそれを表示
+        # ここでは仮に空の context を渡しています
+        return render(request, 'index.html', {'page_title': 'マイダッシュボード'})
     
 def task_assign(request):
     context = {}
