@@ -1,34 +1,100 @@
 from django import forms
-from .models import Task, Tag # TaskモデルとTagモデルをインポート
+from django.contrib.auth import get_user_model
+from .models import Task, Tag, TaskStatusMaster # 必要なモデルをインポート
 
+User = get_user_model()
+
+# ==========================================
+# 1. CSVアップロード用 (変更なし)
+# ==========================================
 class CSVUploadForm(forms.Form):
     file = forms.FileField(label='CSVファイル (列順: 社員番号, メール, 姓, 名)')
+
+
+# ==========================================
+# 2. ★追加: プロフィール登録用
+#    (これが無いと views.py でエラーになります)
+# ==========================================
+class ProfileEditForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = [
+            'last_name', 'first_name', 
+            'last_name_kana', 'first_name_kana', 
+            'department', 'phone_number', 'avatar'
+        ]
+        labels = {
+            'last_name': '姓',
+            'first_name': '名',
+            'last_name_kana': '姓（カナ）',
+            'first_name_kana': '名（カナ）',
+            'department': '所属グループ',
+            'phone_number': '電話番号',
+            'avatar': 'アイコン画像',
+        }
     
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 所属グループのプルダウン調整
+        self.fields['department'].empty_label = "所属グループを選択してください"
+        # デザイン適用
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+
+
+# ==========================================
+# 3. タスク登録用 (機能を拡張)
+# ==========================================
 class TaskRegisterForm(forms.ModelForm):
-    # due_date フィールドを DateTimeInput ウィジェットでオーバーライド
-    # HTML5のdatetime-local形式を使うことで、ブラウザ標準の日時ピッカーを期待する
+    # ★追加: タグを複数選択できるようにする
+    tags = forms.ModelMultipleChoiceField(
+        queryset=Tag.objects.all(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple, # チェックボックスで表示
+        label="関連タグ"
+    )
+
+    # ★追加: 担当者を選べるようにする
+    assigned_users = forms.ModelMultipleChoiceField(
+        queryset=User.objects.filter(is_active=True),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="担当者"
+    )
+
+    # 既存の nice な日時入力はそのまま維持
     due_date = forms.DateTimeField(
         label="期限",
-        widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
-        input_formats=['%Y-%m-%dT%H:%M'], # HTML5のdatetime-local形式に対応
-        help_text="タスクの完了期限を入力してください。カレンダーと時計アイコンから選択できます。"
+        widget=forms.DateTimeInput(attrs={'type': 'datetime-local', 'class': 'form-control'}),
+        input_formats=['%Y-%m-%dT%H:%M'],
+        help_text="カレンダーアイコンから選択できます。"
     )
 
     class Meta:
         model = Task
-        fields = ['title', 'due_date', 'notes'] # フォームで入力させるフィールドを指定
+        # status, assigned_users, tags を追加
+        fields = ['title', 'due_date', 'status', 'assigned_users', 'tags', 'notes'] 
 
         labels = {
             'title': 'タスク名',
+            'status': '状態',
             'notes': 'タスク備考欄',
         }
         
         widgets = {
             'title': forms.TextInput(attrs={'placeholder': '例: 議事録の作成', 'class': 'form-control'}),
-            'notes': forms.Textarea(attrs={'rows': 4, 'placeholder': 'タスクの詳細や補足事項を入力してください', 'class': 'form-control'}),
-            # due_date は上でオーバーライドしているのでここには記述しない
+            'notes': forms.Textarea(attrs={'rows': 4, 'placeholder': '詳細を入力', 'class': 'form-control'}),
+            # status はプルダウン(Select)になる
+            'status': forms.Select(attrs={'class': 'form-select'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # ステータスの選択肢をマスタから取得
+        self.fields['status'].queryset = TaskStatusMaster.objects.all().order_by('order')
+        self.fields['status'].empty_label = None # 空選択不可
+
+    # あなたが書いたバリデーションはそのまま残します（素晴らしいです！）
     def clean_title(self):
         title = self.cleaned_data.get('title')
         if not title:
@@ -41,23 +107,19 @@ class TaskRegisterForm(forms.ModelForm):
         due_date = self.cleaned_data.get('due_date')
         if not due_date:
             raise forms.ValidationError("期限は必須です。")
-        # 例: 過去の日付を設定できないようにするバリデーション
-        # if due_date < timezone.now():
-        #     raise forms.ValidationError("期限は未来の日付を設定してください。")
         return due_date
 
-# ★★★ ここからログインフォームを追記 ★★★
+
+# ==========================================
+# 4. ログインフォーム (変更なし)
+# ==========================================
 class LoginForm(forms.Form):
     employee_id = forms.CharField(
         label='社員番号',
         max_length=100,
-        widget=forms.TextInput(attrs={'placeholder': '社員番号を入力'})
+        widget=forms.TextInput(attrs={'placeholder': '社員番号を入力', 'class': 'form-control'})
     )
     password = forms.CharField(
         label='パスワード',
-        # ↓↓↓ この widget の指定を追加 ↓↓↓
-        widget=forms.PasswordInput(attrs={'placeholder': 'パスワードを入力'})
+        widget=forms.PasswordInput(attrs={'placeholder': 'パスワードを入力', 'class': 'form-control'})
     )
-
-
-    
