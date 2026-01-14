@@ -6,15 +6,15 @@ body {
     color: #333;
 }
 
-/* --- ヘッダー (このブロックだけに統一してください) --- */
+/* --- ヘッダー  --- */
 .app-header { 
     display: flex; 
     align-items: center; 
     gap: 20px; 
     padding: 0 20px; 
-    height: 60px; /* 高さを固定して安定させる */
-    background-color: #ffffff; 
-    border-bottom: 1px solid #ddd; 
+    height: 60px; 
+    background-color: #1abc9c; 
+    border-bottom: 1px solid #1abc9c; 
     position: sticky; 
     top: 0; 
     z-index: 900;
@@ -30,26 +30,26 @@ body {
 
 .logo { 
     font-weight: bold; 
-    font-size: 1.2rem !important; /* remで固定 */
+    font-size: 1.2rem !important; 
     display: flex;
     align-items: center;
     text-decoration: none;
 }
 
 .logo-img {
-    height: 35px; /* ロゴ画像の高さを固定 */
+    height: 35px; 
     width: auto;
 }
 .project-name { 
     text-decoration: none; 
     color: #333; 
-    font-size: 1rem !important; /* remでサイズを明示的に固定 */
+    font-size: 1rem !important; 
     margin-left: 10px;
 }
 
 .page-title { 
     font-weight: 500; 
-    font-size: 1.1rem !important; /* remでサイズを明示的に固定 */
+    font-size: 1.1rem !important; 
     color: #555;
     margin-left: 15px;
 }
@@ -568,14 +568,43 @@ body {
     margin-left: 250px; 
     width: calc(100% - 250px);
 }
-.header-part { margin: 0; }
-.logo, .project-name { text-decoration: none; color: #333; }
-.logo { font-weight: bold; font-size: 1.2em; }
-.page-title { font-weight: 500; }
-.header-controls { margin-left: auto; display: flex; align-items: center; gap: 15px; }
-.header-controls i { cursor: pointer; color: #555; }
-.menu-toggle { display: none; } 
-.header-controls .icon-circle { background-color: #e4e6eb; border-radius: 50%; width: 36px; height: 36px; display: inline-flex; justify-content: center; align-items: center; font-size: 16px; }
+.header-part { 
+    margin: 0; 
+}
+.logo, .project-name { 
+    text-decoration: none; 
+    color: #333; 
+}
+.logo { 
+    font-weight: bold; 
+    font-size: 1.2em; 
+}
+.page-title { 
+    font-weight: 500; 
+}
+.header-controls { 
+    margin-left: auto; 
+    display: flex; 
+    align-items: center; 
+    gap: 15px; 
+}
+.header-controls i { 
+    cursor: pointer; 
+    color: #555; 
+}
+.menu-toggle { 
+    display: none; 
+} 
+.header-controls .icon-circle { 
+    background-color: #e4e6eb; 
+    border-radius: 50%; 
+    width: 36px; 
+    height: 36px; 
+    display: inline-flex; 
+    justify-content: center; 
+    align-items: center; 
+    font-size: 16px; 
+}
 
 /* --- サイドバー --- */
 .app-sidebar { 
