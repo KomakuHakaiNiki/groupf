@@ -8,23 +8,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
- .project-tree-container {
-        background-color: #fff;
-        border-radius: 12px;
-        padding: 30px;
-        margin-bottom: 40px;
-        border: 1px solid #e0e0e0;
-    }
-    .tree-icon {
-        display: inline-block;
-        width: 25px;
-        color: #555;
-    }
-    .project-item { font-weight: bold; font-size: 1.1rem; }
-    .task-item { margin-left: 40px; font-weight: 500; }
-    .member-item { margin-left: 80px; color: #666; font-size: 0.95rem; }
-
-
     /* 円グラフ中心のテキスト位置付け（絶対配置） */
     .center-text {
         position: absolute;
@@ -58,52 +41,22 @@
 <div class="container-fluid px-4 py-4">
 
     {% if user.role.code == 'manager' or user.role.code == 'admin' %}
-        {# --- 管理者・マネージャー：ダッシュボードを表示 --- #}
         <h2 class="mb-4 text-center fw-bold text-primary">チームタスクダッシュボード</h2>
+        
         <div class="row" id="dashboard"></div>
 
     {% else %}
-        {# --- 一般社員：プロジェクトツリーを表示 --- #}
         <section class="tasks-overview">
-            <h2 class="mb-4">持ちタスク</h2>
-            
-            <div class="project-tree-container shadow-sm">
-                <h5 class="text-center text-muted mb-4">ホーム画面</h5>
-                
-                {% for project in projects %}
-                <div class="project-group mb-4">
-                    <div class="project-item">
-                        <span class="tree-icon">▼</span>{{ project.name }}
-                    </div>
-                    
-                    {% for task in project.tasks.all %}
-                    <div class="task-group mt-2">
-                        <div class="task-item">
-                            <span class="tree-icon">・</span>{{ task.title }}
-                        </div>
-                        <div class="member-item">
-                            {% for member in task.assigned_users.all %}
-                                {{ member.last_name }}さん{% if not forloop.last %}、{% endif %}
-                            {% empty %}
-                                担当者なし
-                            {% endfor %}
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% empty %}
-                <div class="text-center text-muted py-5">
-                    表示できるプロジェクトはありません。
-                </div>
-                {% endfor %}
+            <h2>持ちタスク</h2>
+            <div class="alert alert-info">
+                現在、一般社員用のダッシュボードは開発中です。<br>
+                タスクボードまたはマイタスク画面をご確認ください。
             </div>
-        </section>
+            </section>
 
     {% endif %}
 
 </div>
-{% endblock %}
-
 {% endblock %}
 
 

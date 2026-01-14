@@ -575,6 +575,7 @@ def member_list_view(request):
     context = { 'members': members, 'page_title': 'メンバー一覧' }
     return render(request, 'tasks/member_list.html', context)
 
+ 
 
 # ==========================================================
 # ★★★ ここからが修正対象のビュー関数です ★★★
