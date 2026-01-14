@@ -1,6 +1,9 @@
 from django import forms
 from .models import Task, Tag # TaskモデルとTagモデルをインポート
 
+class CSVUploadForm(forms.Form):
+    file = forms.FileField(label='CSVファイル (列順: 社員番号, メール, 姓, 名)')
+    
 class TaskRegisterForm(forms.ModelForm):
     # due_date フィールドを DateTimeInput ウィジェットでオーバーライド
     # HTML5のdatetime-local形式を使うことで、ブラウザ標準の日時ピッカーを期待する
