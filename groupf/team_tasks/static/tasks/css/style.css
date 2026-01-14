@@ -12,7 +12,7 @@ body {
     align-items: center; 
     gap: 20px; 
     padding: 0 20px; 
-    height: 60px; 
+    height: 90px; 
     background-color: #0cc0df !important; 
     /* border-bottom: 1px solid #ffffff !important;   */
     position: sticky; 
@@ -37,7 +37,7 @@ body {
 }
 
 .logo-img {
-    height: 35px; 
+    height: 80px !important; 
     width: auto;
 }
 .project-name { 
@@ -82,8 +82,9 @@ body {
     left: 0; 
     height: 100%; 
     width: 250px; 
+    /* background-color: #2c3e50 !important; */
+    /* background-color: #052c33 !important;  */
     background-color: #2c3e50 !important;
-    /* background-color: #ef92ce !important;  */
     padding-top: 60px; 
     z-index: 1000; 
 }
