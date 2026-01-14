@@ -39,6 +39,9 @@ from django.core.mail import send_mail
 from django.urls import reverse
 from django.contrib.sites.shortcuts import get_current_site
 from .forms import CSVUploadForm # TaskRegisterFormなどの後ろに追加
+from .models import RoleMaster
+from .forms import CSVUploadForm
+
 
 # --- Gemini API設定 (変更なし) ---
 genai.configure(api_key=settings.GEMINI_API_KEY)
@@ -856,10 +859,10 @@ def admin_csv_import_page(request):
     管理者用：CSV一括登録画面
     社員番号, メール, 姓, 名 の順で記載されたCSVを読み込む
     """
-    # 管理者(admin)以外はトップへリダイレクト
-    # ※ role属性がないユーザーでのエラー回避のため try-except や getattr を使うのが安全ですが、
-    #   一旦そのまま書きます。エラーが出る場合は request.user.is_superuser などで代用可。
+    # 管理者チェック (roleが設定されており、かつcodeが'admin'であるか)
+    # ※ role が NULL の可能性も考慮して安全にアクセス
     if not request.user.role or request.user.role.code != 'admin':
+        messages.error(request, '管理者権限が必要です。')
         return redirect('top_page')
 
     if request.method == 'POST':
@@ -867,13 +870,29 @@ def admin_csv_import_page(request):
         if form.is_valid():
             csv_file = request.FILES['file']
             
-            # テキストモードで読み込むための変換
-            decoded_file = csv_file.read().decode('utf-8-sig').splitlines()
+            # テキストモード変換
+            try:
+                decoded_file = csv_file.read().decode('utf-8-sig').splitlines()
+            except UnicodeDecodeError:
+                messages.error(request, 'ファイルの文字コードを読み取れませんでした(UTF-8推奨)。')
+                return redirect('admin_csv_import_page')
+
             reader = csv.reader(decoded_file)
             
             success_count = 0
             error_count = 0
             
+            # ★重要: ループの外で「一般社員」ロールを取得しておく (高速化)
+            # もしマスタになければ、この場で作成してしまう (安全策)
+            try:
+                employee_role, _ = RoleMaster.objects.get_or_create(
+                    code='employee', 
+                    defaults={'name': '一般社員'}
+                )
+            except Exception as e:
+                messages.error(request, f'ロールマスタの取得に失敗しました: {e}')
+                return redirect('admin_csv_import_page')
+
             for row in reader:
                 # CSV形式: [0]社員番号, [1]メール, [2]姓, [3]名
                 if len(row) < 4:
@@ -884,58 +903,68 @@ def admin_csv_import_page(request):
                 last_name = row[2].strip()
                 first_name = row[3].strip()
 
+                # ヘッダー行っぽいものが混ざっていたらスキップ
+                if emp_num == '社員番号' or 'code' in emp_num.lower():
+                    continue
+
                 try:
-                    # ★ユーザー作成 (employee_numberを使用)
-                    user, created = User.objects.get_or_create(employee_number=emp_num, defaults={
-                        'email': email,
-                        'last_name': last_name,
-                        'first_name': first_name,
-                        'is_active': True, 
-                    })
+                    # ユーザー作成 (employee_numberで判定)
+                    user, created = User.objects.get_or_create(
+                        employee_number=emp_num, 
+                        defaults={
+                            'email': email,
+                            'last_name': last_name,
+                            'first_name': first_name,
+                            'is_active': True,
+                            # ★ここで RoleMaster のオブジェクトをセット
+                            'role': employee_role 
+                        }
+                    )
                     
                     if created:
-                        # 一般社員権限を付与
-                        try:
-                            role = RoleMaster.objects.get(code='employee')
-                            user.role = role
+                        # もしデフォルトでroleが入らなかった場合のための念押し保存
+                        if not user.role:
+                            user.role = employee_role
                             user.save()
-                        except:
-                            pass # マスタがない場合はスキップ
 
-                        # ★招待リンク生成 (パスワードリセット機能を応用)
+                        # 招待リンク生成
                         token = default_token_generator.make_token(user)
                         uid = urlsafe_base64_encode(force_bytes(user.pk))
                         
                         domain = get_current_site(request).domain
                         protocol = 'https' if request.is_secure() else 'http'
                         
-                        # パスワード設定画面へのリンク
                         link = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
                         full_url = f"{protocol}://{domain}{link}"
 
-                        # ★メール送信内容
+                        # メール送信
                         subject = "【プロジェクト管理システム】アカウント招待"
                         message = f"""
-                        {last_name} {first_name} さん
+{last_name} {first_name} さん
 
-                        プロジェクト管理システムのアカウントが発行されました。
-                        以下のリンクからパスワードを設定し、利用を開始してください。
+プロジェクト管理システムのアカウントが発行されました。
+以下のリンクからパスワードを設定し、利用を開始してください。
 
-                        ■パスワード設定URL
-                        {full_url}
+■パスワード設定URL
+{full_url}
                         """
-                        # コンソールに表示されます
                         send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
                         success_count += 1
                     else:
-                        # 既に存在する場合
+                        # 既にユーザーがいる場合
                         print(f"Skipped: {emp_num} (Already exists)")
 
                 except Exception as e:
                     print(f"Error importing {emp_num}: {e}")
                     error_count += 1
 
-            messages.success(request, f'{success_count}件の招待メールを送信しました。')
+            if success_count > 0:
+                messages.success(request, f'{success_count}件の招待メールを送信しました。')
+            elif error_count > 0:
+                messages.warning(request, '登録できたユーザーはありませんでした。エラーログを確認してください。')
+            else:
+                messages.info(request, 'CSVに有効なデータがありませんでした。')
+
             return redirect('admin_csv_import_page')
     else:
         form = CSVUploadForm()
@@ -945,4 +974,3 @@ def admin_csv_import_page(request):
         'form': form
     }
     return render(request, 'management/csv_import.html', context)
-
