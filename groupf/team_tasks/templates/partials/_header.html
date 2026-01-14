@@ -1,17 +1,20 @@
 {# groupf/tasks/templates/partials/_header.html #}
-
+{% load static %}
 <header class="app-header">
     <div class="menu-toggle">
         <i class="fas fa-bars"></i>
     </div>
 
-    <a href="{% url 'top_page' %}" class="header-part logo">ロゴ</a>
-    <a href="#addTask" class="header-part project-name">プロジェクト</a>
+    {% comment %} <a href="{% url 'top_page' %}" class="header-part logo">
+    <i class="fa-solid fa-glasses"></i></a> {% endcomment %}
+    {% comment %} <a href="{% url 'top_page' %}" class="header-part logo"> {% endcomment %}
+    <a href="{% url 'top_page' %}" class="header-part logo">
+    <img src="{% static 'tasks/img/logo.png' %}" alt="Logo" class="logo-img" style="height: 55px; width: auto;"></a>
+    <a href="#" class="header-part project-name">プロジェクト</a>
     <div class="header-part page-title">{{ page_title }}</div>
-    
     <div class="header-controls">
-        <a href="#"><i class="fas fa-ellipsis-h"></i></a>
-        <a href="#"><i class="fas fa-plus"></i></a>
+        {% comment %} <a href="#"><i class="fas fa-ellipsis-h"></i></a> {% endcomment %}
+        {% comment %} <a href="#"><i class="fas fa-plus"></i></a> {% endcomment %}
         <a href="#"><i class="fas fa-search icon-circle"></i></a>
         <a href="{% url 'account_detail_page' %}"><i class="fas fa-user icon-circle"></i></a>
     </div>
