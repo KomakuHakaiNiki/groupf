@@ -82,4 +82,17 @@ urlpatterns = [
     # 上司のダッシュボード画面を表示するためのURL
     path('manager/dashboard/', views.manager_dashboard_view, name='manager_dashboard'),
     path('inbox/', views.my_tasks_view, name='inbox'),
+
+    # CSVアップロード画面
+    path('management/csv-import/', views.admin_csv_import_page, name='admin_csv_import_page'),
+
+    # ★招待リンク用: パスワード設定画面 (Django標準)
+    path('reset/<uidb64>/<token>/', 
+         auth_views.PasswordResetConfirmView.as_view(template_name='accounts/password_set.html'), 
+         name='password_reset_confirm'),
+         
+    # パスワード設定完了画面 (Django標準)
+    path('reset/done/', 
+         auth_views.PasswordResetCompleteView.as_view(template_name='accounts/password_set_done.html'), 
+         name='password_reset_complete'),
 ]

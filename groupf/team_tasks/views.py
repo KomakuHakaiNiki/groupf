@@ -7,6 +7,7 @@ from django.shortcuts import render, redirect, get_object_or_404 # get_object_or
 from .models import Task, Tag,TaskStatusMaster, RoleMaster # Manual
 import google.generativeai as genai # Gemini SDKをインポート
 from django.views.decorators.http import require_POST
+from django.core.mail import send_mail
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag,User # TaskとTagモデルをインポート
@@ -28,6 +29,16 @@ from django.contrib.auth.decorators import login_required
 
 import random
 from django.contrib.auth.views import LoginView
+
+
+import csv
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.core.mail import send_mail
+from django.urls import reverse
+from django.contrib.sites.shortcuts import get_current_site
+from .forms import CSVUploadForm # TaskRegisterFormなどの後ろに追加
 
 # --- Gemini API設定 (変更なし) ---
 genai.configure(api_key=settings.GEMINI_API_KEY)
@@ -838,3 +849,100 @@ def my_tasks_view(request):
     
     # ↓ この return もインデントして関数の中に入れます
     return render(request, 'tasks/inbox.html', context)
+
+@login_required
+def admin_csv_import_page(request):
+    """
+    管理者用：CSV一括登録画面
+    社員番号, メール, 姓, 名 の順で記載されたCSVを読み込む
+    """
+    # 管理者(admin)以外はトップへリダイレクト
+    # ※ role属性がないユーザーでのエラー回避のため try-except や getattr を使うのが安全ですが、
+    #   一旦そのまま書きます。エラーが出る場合は request.user.is_superuser などで代用可。
+    if not request.user.role or request.user.role.code != 'admin':
+        return redirect('top_page')
+
+    if request.method == 'POST':
+        form = CSVUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            csv_file = request.FILES['file']
+            
+            # テキストモードで読み込むための変換
+            decoded_file = csv_file.read().decode('utf-8-sig').splitlines()
+            reader = csv.reader(decoded_file)
+            
+            success_count = 0
+            error_count = 0
+            
+            for row in reader:
+                # CSV形式: [0]社員番号, [1]メール, [2]姓, [3]名
+                if len(row) < 4:
+                    continue
+                
+                emp_num = row[0].strip()
+                email = row[1].strip()
+                last_name = row[2].strip()
+                first_name = row[3].strip()
+
+                try:
+                    # ★ユーザー作成 (employee_numberを使用)
+                    user, created = User.objects.get_or_create(employee_number=emp_num, defaults={
+                        'email': email,
+                        'last_name': last_name,
+                        'first_name': first_name,
+                        'is_active': True, 
+                    })
+                    
+                    if created:
+                        # 一般社員権限を付与
+                        try:
+                            role = RoleMaster.objects.get(code='employee')
+                            user.role = role
+                            user.save()
+                        except:
+                            pass # マスタがない場合はスキップ
+
+                        # ★招待リンク生成 (パスワードリセット機能を応用)
+                        token = default_token_generator.make_token(user)
+                        uid = urlsafe_base64_encode(force_bytes(user.pk))
+                        
+                        domain = get_current_site(request).domain
+                        protocol = 'https' if request.is_secure() else 'http'
+                        
+                        # パスワード設定画面へのリンク
+                        link = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
+                        full_url = f"{protocol}://{domain}{link}"
+
+                        # ★メール送信内容
+                        subject = "【プロジェクト管理システム】アカウント招待"
+                        message = f"""
+                        {last_name} {first_name} さん
+
+                        プロジェクト管理システムのアカウントが発行されました。
+                        以下のリンクからパスワードを設定し、利用を開始してください。
+
+                        ■パスワード設定URL
+                        {full_url}
+                        """
+                        # コンソールに表示されます
+                        send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
+                        success_count += 1
+                    else:
+                        # 既に存在する場合
+                        print(f"Skipped: {emp_num} (Already exists)")
+
+                except Exception as e:
+                    print(f"Error importing {emp_num}: {e}")
+                    error_count += 1
+
+            messages.success(request, f'{success_count}件の招待メールを送信しました。')
+            return redirect('admin_csv_import_page')
+    else:
+        form = CSVUploadForm()
+
+    context = {
+        'page_title': '社員一括登録 (CSV)',
+        'form': form
+    }
+    return render(request, 'management/csv_import.html', context)
+
