@@ -1,400 +1,264 @@
-<!-- groupf/tasks/templates/tasks/index.html -->
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}上司用TOP - プロジェクト管理{% endblock %}
+{% block title %}{{ page_title }} - プロジェクト管理{% endblock %}
 
-{% block content %}
-<section class="tasks-overview">
-    <h2>持ちタスク</h2>
-    <div class="task-list">
-        <div class="task-item">
-            <span class="task-name">〇〇〇</span>
-            <span class="task-due">?/?まで</span>
-            <span class="task-progress">? %</span>
-        </div>
-        <div class="task-item">
-            <span class="task-name">〇〇〇</span>
-            <span class="task-due">?/?まで</span>
-            <span class="task-progress">? %</span>
-        </div>
-        <div class="task-item">
-            <span class="task-name">〇〇〇</span>
-            <span class="task-due">?/?まで</span>
-            <span class="task-progress">? %</span>
-        </div>
-    </div>
-</section>
-
-
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>チームタスクダッシュボード（期限順・コメント多め）</title>
-
-<!-- Bootstrap (CSS) を CDN で読み込み -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-<!-- Chart.js を CDN で読み込み -->
+{# ★★★ CSSはここへ ★★★ #}
+{% block extra_css %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
-/* 円グラフ中心のテキスト位置付け（絶対配置） */
-/* Django移行時はこのスタイルをプロジェクトのCSSへ移してもOK */
-.center-text {
-  position: absolute;        /* 親要素（chart-container）を基準に絶対位置で中央へ */
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%); /* 中央揃え */
-  font-weight: bold;
-  font-size: 1rem;
-  text-align: center;
-  pointer-events: none;      /* クリックやホバーを邪魔しない */
-}
+    /* 円グラフ中心のテキスト位置付け（絶対配置） */
+    .center-text {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%); /* 中央揃え */
+        font-weight: bold;
+        font-size: 1rem;
+        text-align: center;
+        pointer-events: none; /* クリックやホバーを邪魔しない */
+        color: #333;
+    }
+    
+    /* カードのスタイル調整 */
+    .dashboard-card {
+        transition: transform 0.2s;
+        border-radius: 10px;
+        border: 1px solid #e0e0e0;
+        background-color: #fff;
+    }
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
 </style>
-</head>
-<body>
-<div class="container my-3">
-  <!-- 見出し -->
-  <h2 class="mb-4 text-center">チームタスクダッシュボード（期限順表示）</h2>
+{% endblock %}
 
-  <!-- グリッド配置する対象（ここにカード群を追加していく） -->
-  <div class="row" id="dashboard"></div>
+
+{# ★★★ HTML本文はここへ ★★★ #}
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+    {% if user.role.code == 'manager' or user.role.code == 'admin' %}
+        <h2 class="mb-4 text-center fw-bold text-primary">チームタスクダッシュボード</h2>
+        
+        <div class="row" id="dashboard"></div>
+
+    {% else %}
+        <section class="tasks-overview">
+            <h2>持ちタスク</h2>
+            <div class="alert alert-info">
+                現在、一般社員用のダッシュボードは開発中です。<br>
+                タスクボードまたはマイタスク画面をご確認ください。
+            </div>
+            </section>
+
+    {% endif %}
+
 </div>
+{% endblock %}
 
+
+{# ★★★ JavaScriptはここへ ★★★ #}
+{% block extra_js %}
+{% if user.role.code == 'manager' or user.role.code == 'admin' %}
 <script>
-/*
-  ここから大量コメント付きコード
-  目的：
-   - 期限が短い順（3日以内 → 7日以内 → 7日以上）でグラフを表示
-   - JavaScriptの各ステートメントに丁寧なコメントを追加（Django移行時の注意も含む）
-*/
+/* Djangoから渡されたJSONデータを受け取る */
+/* エディタでエラーが出る場合は const membersData = JSON.parse("{{ members_json|escapejs }}"); としてください */
+const membersData = JSON.parse("{{ members_json|escapejs }}");
 
 /* -----------------------------
-   メンバー一覧（サンプルデータ）
-   - 将来Djangoに移行する際は、ここをViewでDBから読み込んだオブジェクトに置き換えます。
-   - 例: viewで members = Member.objects.all() をテンプレートに渡す
-------------------------------*/
-const members = [
-  { id: 1, name: "佐藤", grade: "A", skills: ["バックエンド", "DB", "API"] },
-  { id: 2, name: "鈴木", grade: "B", skills: ["フロント", "デザイン", "CSS"] },
-  { id: 3, name: "高橋", grade: "A", skills: ["テスト", "自動化", "CI/CD"] },
-  { id: 4, name: "田中", grade: "C", skills: ["運用", "監視"] },
-  { id: 5, name: "山田", grade: "B", skills: ["ドキュメント", "レビュー"] },
-  { id: 6, name: "木村", grade: "A", skills: ["DB", "分析"] },
-  { id: 7, name: "小林", grade: "B", skills: ["フロント", "Vue"] },
-  { id: 8, name: "中村", grade: "C", skills: ["バックエンド", "Python"] },
-  { id: 9, name: "加藤", grade: "A", skills: ["テスト", "自動化"] }
-];
-
-/* -----------------------------
-   テスト用タスクデータをランダム生成するユーティリティ
-   - Django移行時はDBの Task モデルからクエリで取得する
-   - ここでは各メンバーに対して own（自作）と request（依頼）をランダム作成
-------------------------------*/
-function randomInt(min, max) {
-  // 指定された min〜max の範囲の整数を返す
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-/* tasks オブジェクトを初期化
-   - keys: member.id
-   - value: { own: [...], request: [...], difficulty: {high, mid, low} }
-   - Djangoでは Taskモデルをフィルタして memberごとに分けてテンプレートに渡す
-*/
-const tasks = {}; // メンバーIDをキーにしたタスク格納用オブジェクト
-
-// members を走査して tasks にランダムタスクを入れる
-members.forEach(function (m) {
-  // own と request は配列（タスク個別に {deadline: 'YYYY-MM-DD'} を持つ）
-  const own = [];
-  const request = [];
-
-  // 自作タスクの件数をランダムに生成（5〜20件）
-  const ownCount = randomInt(5, 20);
-  for (let i = 0; i < ownCount; i++) {
-    // 各タスクに deadline プロパティをつける（テスト目的のランダム日付）
-    own.push({ deadline: `2025-11-${String(randomInt(1, 30)).padStart(2, "0")}` });
-  }
-
-  // 依頼タスクの件数をランダムに生成（5〜20件）
-  const reqCount = randomInt(5, 20);
-  for (let i = 0; i < reqCount; i++) {
-    request.push({ deadline: `2025-11-${String(randomInt(1, 30)).padStart(2, "0")}` });
-  }
-
-  // 難易度は high/mid/low の件数をランダムに設定（表示用）
-  const difficulty = {
-    high: randomInt(0, 5),
-    mid: randomInt(0, 5),
-    low: randomInt(0, 5)
-  };
-
-  // tasks オブジェクトに代入
-  tasks[m.id] = { own: own, request: request, difficulty: difficulty };
-});
-
-/* -----------------------------
-   期限カテゴリ判定関数
-   - 入力: ISO 文字列等の deadline
-   - 出力: "3日以内", "7日以内", "7日以上"
-   - Django移行時はサーバ側で計算してテンプレートに渡しても良い（効率向上）
+   1. 期限カテゴリ判定関数 (条件を変更)
+   - 0~3日以内
+   - 4~7日以内
+   - 8日以上 (それ以外)
 ------------------------------*/
 function getDeadlineCategory(deadline) {
-  // 今日の日付オブジェクト
-  const today = new Date();
-  // タスク期限の日付オブジェクト（文字列 -> Date）
-  const d = new Date(deadline);
-  // 日数差（ceilで切り上げ）を計算
-  const diff = Math.ceil((d - today) / (1000 * 60 * 60 * 24));
+    if (!deadline) return "8日以上"; // 期限なし
 
-  // しきい値に応じてカテゴリを返す
-  if (diff <= 3) return "3日以内";
-  else if (diff <= 7) return "7日以内";
-  else return "7日以上";
+    const today = new Date();
+    today.setHours(0,0,0,0); // 時間は無視
+    const d = new Date(deadline);
+    
+    // 日数差を計算
+    const diffTime = d - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays <= 3) return "0-3日";
+    else if (diffDays <= 7) return "4-7日";
+    else return "8日以上";
 }
 
 /* -----------------------------
-   カテゴリごとの色を返す関数
-   - type: "request"（依頼） または "own"（自作）
-   - 戻り値: 色コード（HEX）
-   - Django移行時は色定義を Django テンプレートのコンテキストや静的CSSに移すと良い
+   2. カテゴリごとの色定義 (内側・外側で分岐)
 ------------------------------*/
-function getDeadlineColorCat(cat, type) {
-  // 依頼タスクはストロングトーン（赤/緑/青）
-  if (type === "request") {
-    if (cat === "3日以内") return "#c00";    // 赤
-    else if (cat === "7日以内") return "#0c0"; // 緑
-    else return "#007bff";                    // 青
-  }
-  // 自作タスクはライトトーン（橙/黄/灰）
-  else {
-    if (cat === "3日以内") return "#ffa500"; // 橙
-    else if (cat === "7日以内") return "#ffeb3b"; // 黄
-    else return "#ccc";                         // 灰
-  }
+function getDeadlineColor(cat, type) {
+    if (type === 'request') {
+        // ★内側（振られたタスク）
+        switch (cat) {
+            case "0-3日": return "#dc3545"; // 赤
+            case "4-7日": return "#198754"; // 緑
+            case "8日以上": return "#0d6efd"; // 青
+            default: return "#e9ecef";
+        }
+    } else {
+        // ★外側（自分のタスク）
+        switch (cat) {
+            case "0-3日": return "#fd7e14"; // オレンジ
+            case "4-7日": return "#ffc107"; // 黄色
+            case "8日以上": return "#e9ecef"; // 灰色
+            default: return "#e9ecef";
+        }
+    }
 }
 
-/* -----------------------------
-   固定カテゴリ順（必ずこの順で表示する）
-   - ここを明示的に決めることで、Chart.js のセグメント表示順が保証される
-   - 期限が短い順＝["3日以内","7日以内","7日以上"]
-   - Django移行時もこの順序はサーバ側で保証してテンプレートへ渡すと良い
-------------------------------*/
-const CATEGORY_ORDER = ["3日以内", "7日以内", "7日以上"];
-
-/* ダッシュボード表示先の DOM 要素を取得
-   - id="dashboard" の要素に列（col）を追加していく
-   - Django テンプレートではここを for ループで展開しても良い
-*/
+/* カテゴリの並び順 */
+const CATEGORY_ORDER = ["0-3日", "4-7日", "8日以上"];
 const dashboard = document.getElementById("dashboard");
 
-/* -----------------------------
-   members を順に描画（各メンバーにつき1カード）
-   - 各ステートメントに詳細コメントを付加しています（移行時の手順が見えるように）
-------------------------------*/
-members.forEach(function (member) {
-  // ----- Bootstrap の列要素を作る -----
-  // ここはレスポンシブの列指定
-  const col = document.createElement("div");                 // DOMに新しい div を作る
-  col.className = "col-12 col-md-6 col-lg-3 d-flex";         // Bootstrapのクラスを設定（1列〜4列）
+if (membersData && membersData.length > 0) {
+    membersData.forEach(function (member) {
+        
+        // --- 基本的なカード構築 ---
+        const col = document.createElement("div");
+        col.className = "col-12 col-md-6 col-xl-3 d-flex"; 
+        const card = document.createElement("div");
+        card.className = "card w-100 mb-4 d-flex flex-column align-items-center p-3 dashboard-card";
 
-  // ----- カード要素（Bootstrap Card）を作成 -----
-  const card = document.createElement("div");                // 新しい div（カード本体）
-  card.className = "card w-100 mb-4 d-flex flex-column align-items-center p-2";
-  // - 'card' : Bootstrapのカード
-  // - 'w-100' : 横幅100%
-  // - 'mb-4'  : 下マージン
-  // - 'd-flex flex-column align-items-center' : 縦並びで中央寄せ
-
-  // ===== メンバー情報セクション =====
-  // メンバー情報を格納する div を作成
-  const info = document.createElement("div");                // 情報領域用 div
-  info.className = "text-center mb-2 w-100";                 // Bootstrapユーティリティを適用
-
-  // メンバー名
-  const h5 = document.createElement("h5");                   // h5 要素作成
-  h5.textContent = member.name;                              // テキスト設定（例："佐藤"）
-  info.appendChild(h5);                                      // info に追加
-
-  // 等級表示
-  const grade = document.createElement("div");               // 等級表示用 div
-  grade.textContent = `等級: ${member.grade}`;               // 例："等級: A"
-  info.appendChild(grade);                                   // info に追加
-
-  // 得意領域タグ（badge）
-  const tagsDiv = document.createElement("div");             // タグ格納用 div
-  tagsDiv.className = "d-flex flex-wrap gap-1 justify-content-center mt-1";
-  // skills を先頭から最大3つだけ表示（UI上の都合）
-  member.skills.slice(0, 3).forEach(function (skill) {
-    const tag = document.createElement("span");              // badge 要素作成
-    tag.className = "badge bg-secondary";                   // Bootstrapの badge
-    tag.textContent = skill;                                 // タグ名をセット
-    tagsDiv.appendChild(tag);                                // tagsDiv に追加
-  });
-  info.appendChild(tagsDiv);                                 // info に tagsDiv を追加
-
-  card.appendChild(info);                                    // card に info を追加
-
-  // ===== グラフセクション =====
-  // chartContainer（親）を作成 — Chart.js の canvas を入れる
-  const chartContainer = document.createElement("div");      // 親要素
-  chartContainer.className = "position-relative w-100 d-flex justify-content-center mb-2";
-  // 親要素に最大サイズをインラインで設定（Bootstrapのユーティリティで細かくできるが簡潔さのため）
-  chartContainer.style.maxWidth = "200px";
-  chartContainer.style.height = "200px";
-
-  // canvas を生成（Chart.js がここを描画領域として使う）
-  const canvas = document.createElement("canvas");
-  chartContainer.appendChild(canvas);                        // 親に canvas を追加
-  card.appendChild(chartContainer);                          // card に chartContainer を追加
-
-  // タスクデータを取得（member.id をキーにして tasks から引く）
-  const taskData = tasks[member.id];
-
-  /* -----------------------------
-     期限順にソートしてカテゴリの件数を出す関数
-     - 引数 data はタスクの配列（{deadline: 'YYYY-MM-DD'}）
-     - 戻り値はカテゴリ名→件数 のオブジェクト（カテゴリのキー順は CATEGORY_ORDER に従う）
-     - ここではまず「期限順にソート」した上でカテゴリ化しているが、
-       最終的にグラフのセグメント順は CATEGORY_ORDER で確実に固定する
-     - Django 移行時は ORM の order_by('deadline') を使ってサーバ側でソートするのが効率的
-  ------------------------------*/
-  function getCategoryCounts(data, type) {
-    // 配列のコピーを取り、deadline を Date として比較してソート（昇順）
-    const sorted = data.slice().sort(function (a, b) {
-      // new Date を使って文字列から日付に変換し差分を比較
-      return new Date(a.deadline) - new Date(b.deadline);
-    });
-
-    // 初期化：CATEGORY_ORDERに沿ってキーを作る（0件でもキーは残す）
-    const map = {};
-    CATEGORY_ORDER.forEach(function (cat) {
-      map[cat] = 0;
-    });
-
-    // ソート済み配列をループして該当カテゴリのカウントを増やす
-    sorted.forEach(function (t) {
-      const cat = getDeadlineCategory(t.deadline); // "3日以内" 等を取得
-      // もし思わぬカテゴリが入った場合の保険（通常は不要）
-      if (!map.hasOwnProperty(cat)) {
-        map[cat] = 0;
-      }
-      map[cat]++; // カウント増加
-    });
-
-    // map を返す（キーは CATEGORY_ORDER の順で存在）
-    return map;
-  }
-
-  // 自作タスク（outer） と 依頼タスク（inner） のカテゴリ件数を取得
-  const outerMap = getCategoryCounts(taskData.own, "own");         // 自作タスク
-  const innerMap = getCategoryCounts(taskData.request, "request"); // 依頼タスク
-
-  // グラフ用のデータ配列を作る（CATEGORY_ORDER の順序で並べることで表示順を保証）
-  const outerData = CATEGORY_ORDER.map(function (cat) { return outerMap[cat] || 0; });
-  const outerColors = CATEGORY_ORDER.map(function (cat) { return getDeadlineColorCat(cat, "own"); });
-  const innerData = CATEGORY_ORDER.map(function (cat) { return innerMap[cat] || 0; });
-  const innerColors = CATEGORY_ORDER.map(function (cat) { return getDeadlineColorCat(cat, "request"); });
-
-  /* -----------------------------
-     Chart.js でドーナツグラフを描画
-     - datasets の最初が外側、次が内側（radius / cutout を使って重ねる）
-     - ツールチップはその色（＝カテゴリ）に該当する件数と期限カテゴリを表示する
-     - Django移行時もこのJSはそのまま使えますが、データ（outerData等）はJSONでテンプレートから埋め込むと良い
-  ------------------------------*/
-  new Chart(canvas, {
-    type: "doughnut",
-    data: {
-      // datasets を利用して 2 重のドーナツを作る（外側＝自作、内側＝依頼）
-      datasets: [
-        {
-          data: outerData,                 // 外側のデータ（自作タスクの各カテゴリ件数）
-          backgroundColor: outerColors,    // 外側の色
-          cutout: "50%",                   // 内部の穴（%またはpixel）
-          radius: "95%",                   // 表示半径：大きめにして内側と被らせやすくする
-          borderWidth: 0
-        },
-        {
-          data: innerData,                 // 内側のデータ（依頼タスクの各カテゴリ件数）
-          backgroundColor: innerColors,    // 内側の色
-          cutout: "35%",                   // 外側より小さくして内側を上に被せる（被せたい場合は調整）
-          radius: "100%",                  // 内側を外側に被せるように調整
-          borderWidth: 0
+        // メンバー情報
+        const info = document.createElement("div");
+        info.className = "text-center mb-2 w-100";
+        info.innerHTML = `
+            <h5 class="fw-bold mb-1">${member.name}</h5>
+            <div class="small text-muted mb-2">等級: ${member.grade}</div>
+        `;
+        
+        // スキルタグ
+        const tagsDiv = document.createElement("div");
+        tagsDiv.className = "d-flex flex-wrap gap-1 justify-content-center";
+        if (member.skills && member.skills.length > 0) {
+            member.skills.forEach(skill => {
+                tagsDiv.innerHTML += `<span class="badge bg-light text-dark border">${skill}</span>`;
+            });
+        } else {
+            tagsDiv.innerHTML = `<span class="badge bg-light text-muted border">-</span>`;
         }
-      ]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        tooltip: {
-          // ツールチップの表示をカスタマイズ
-          callbacks: {
-            label: function (context) {
-              // datasetIndex が 0 のときは外側（自作）、1 のときは内側（依頼）
-              const datasetIndex = context.datasetIndex;
-              const dataMap = datasetIndex === 0 ? outerMap : innerMap;      // 対応する map を選択
-              const typeName = datasetIndex === 0 ? "自作" : "依頼";         // 表示用の文字列
-              // context.dataIndex は CATEGORY_ORDER に沿ったインデックス
-              const category = CATEGORY_ORDER[context.dataIndex];          // 例："3日以内"
-              const count = dataMap[category] || 0;                        // そのカテゴリの件数
+        info.appendChild(tagsDiv);
+        card.appendChild(info);
 
-              // 戻り値を配列で返すと改行して表示される（Chart.js の仕様）
-              return [
-                `${typeName}タスク: ${count}件`,
-                `期限: ${category}`
-              ];
+        // --- グラフ領域 ---
+        const chartContainer = document.createElement("div");
+        chartContainer.className = "position-relative w-100 d-flex justify-content-center mb-3 mt-3";
+        chartContainer.style.maxWidth = "200px";
+        chartContainer.style.height = "200px";
+        const canvas = document.createElement("canvas");
+        chartContainer.appendChild(canvas);
+        card.appendChild(chartContainer);
+
+        // --- データ集計 ---
+        const taskData = member.tasks;
+
+        function getCategoryCounts(dataList) {
+            const map = {};
+            CATEGORY_ORDER.forEach(cat => map[cat] = 0);
+            dataList.forEach(t => {
+                const cat = getDeadlineCategory(t.deadline);
+                if (map.hasOwnProperty(cat)) map[cat]++;
+            });
+            return map;
+        }
+
+        const outerMap = getCategoryCounts(taskData.own);
+        const innerMap = getCategoryCounts(taskData.request);
+
+        // データ配列作成
+        const outerData = CATEGORY_ORDER.map(cat => outerMap[cat]);
+        const innerData = CATEGORY_ORDER.map(cat => innerMap[cat]);
+        
+        // ★色配列作成 (ここで 'own' / 'request' を指定して色を分ける)
+        const outerColors = CATEGORY_ORDER.map(cat => getDeadlineColor(cat, 'own'));
+        const innerColors = CATEGORY_ORDER.map(cat => getDeadlineColor(cat, 'request'));
+
+        // --- グラフ描画 ---
+        new Chart(canvas, {
+            type: "doughnut",
+            data: {
+                labels: CATEGORY_ORDER,
+                datasets: [
+                    {
+                        // 外側: 自作タスク (Own) -> オレンジ/黄/灰
+                        data: outerData,
+                        backgroundColor: outerColors,
+                        cutout: "55%",
+                        radius: "95%",
+                        borderWidth: 2,
+                        borderColor: "#ffffff"
+                    },
+                    {
+                        // 内側: 依頼タスク (Request) -> 赤/緑/青
+                        data: innerData,
+                        backgroundColor: innerColors,
+                        cutout: "30%",
+                        radius: "100%",
+                        borderWidth: 2,
+                        borderColor: "#ffffff"
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const datasetIndex = context.datasetIndex;
+                                const dataMap = datasetIndex === 0 ? outerMap : innerMap;
+                                const typeName = datasetIndex === 0 ? "自作" : "依頼";
+                                const category = CATEGORY_ORDER[context.dataIndex];
+                                const count = dataMap[category] || 0;
+                                return `${typeName}: ${count}件 (${category})`;
+                            }
+                        }
+                    },
+                    legend: { display: false }
+                }
             }
-          }
-        },
-        legend: { display: false } // 凡例は非表示（UIに合わせるため）
-      }
-    }
-  });
+        });
 
-  // ----- 円グラフ中心の件数表示（依頼 / 総件数） -----
-  // centerText を作って chartContainer に絶対配置している
-  // Django 規模で移行する場合、ここはテンプレート内で静的に埋めるか JS で動的に書き換える
-  const centerText = document.createElement("div");
-  centerText.className = "center-text";
-  // 依頼件数 / 総件数 の表示を作る（例: "8/20"）
-  centerText.textContent = `${taskData.request.length}/${taskData.request.length + taskData.own.length}`;
-  chartContainer.appendChild(centerText);
+        // --- 中央テキスト ---
+        const centerText = document.createElement("div");
+        centerText.className = "center-text";
+        const totalReq = taskData.request.length;
+        const totalAll = taskData.own.length + taskData.request.length;
+        
+        centerText.innerHTML = `
+            <div style="font-size:0.75rem; color:#888; line-height:1;">依頼</div>
+            <div style="font-size:1.5rem; font-weight:800; line-height:1.1;">${totalReq}</div>
+            <div style="font-size:0.8rem; color:#ccc;">/${totalAll}</div>
+        `;
+        chartContainer.appendChild(centerText);
 
-  // ----- 難易度表示（カード下部） -----
-  // 難易度は "依頼 / (依頼 + 自作)" の仕様だが、ここでは difficulty が既に入っている想定
-  // 将来Djangoで本当に難易度別の依頼件数を表すなら、サーバ側で集計して渡すのが確実
-  const diffDiv = document.createElement("div");
-  diffDiv.className = "d-flex justify-content-center flex-wrap gap-2 w-100";
-
-  // high/mid/low を順に描画
-  ["high", "mid", "low"].forEach(function (k) {
-    const d = document.createElement("div");
-    const textLabel = k === "high" ? "高" : k === "mid" ? "中" : "低";
-    const req = taskData.difficulty[k];                     // difficulty の件数（このサンプルではランダム生成）
-    const total = taskData.request.length + taskData.own.length;
-    d.textContent = `${textLabel}: ${req}/${total}`;        // 表示形式: "高: 2/20"
-    diffDiv.appendChild(d);
-  });
-
-  card.appendChild(diffDiv); // カードに難易度領域を追加
-
-  // 最後に col に card を入れて dashboard に追加
-  col.appendChild(card);
-  dashboard.appendChild(col);
-});
-
-/* ===========================
-   Django移行時の簡単チェックリスト（コメントまとめ）
-   - members 配列    -> Django: view側で Member.objects.all() 等を取得しテンプレートに渡す
-   - tasks オブジェクト -> Django: Task モデルを member 毎にフィルタして渡す（JSONにして埋める / or Ajax）
-   - getDeadlineCategory と getDeadlineColorCat はサーバ側に移すことも可能（表示ルールを中央管理）
-   - Chart.js の data はテンプレートで JSON 化して埋めればフロント側の処理をそのまま利用可
-   - 各 DOM 作成部分は Django テンプレートの for文で静的に出力する形に変えれば JS を最小化できる
-   - 画面の初期データをサーバサイドでレンダリングし、動的な更新は Ajax に任せる方針が保守的
-  ===========================*/
-
+        // --- 難易度表示 ---
+        const diffDiv = document.createElement("div");
+        diffDiv.className = "d-flex justify-content-center flex-wrap gap-2 w-100 small mt-2";
+        const diffConfig = [
+            {key: 'high', label: '高', color: 'text-danger'},
+            {key: 'mid', label: '中', color: 'text-warning'},
+            {key: 'low', label: '低', color: 'text-success'}
+        ];
+        diffConfig.forEach(conf => {
+            const count = taskData.difficulty[conf.key] || 0;
+            diffDiv.innerHTML += `<div class="px-2"><span class="fw-bold ${conf.color}">${conf.label}</span>: ${count}</div>`;
+        });
+        card.appendChild(diffDiv);
+        col.appendChild(card);
+        dashboard.appendChild(col);
+    });
+} else {
+    dashboard.innerHTML = '<div class="col-12 text-center text-muted py-5">データがありません</div>';
+}
 </script>
-</body>
-
-
+{% endif %}
 {% endblock %}

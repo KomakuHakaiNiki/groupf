@@ -1,5 +1,49 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from .models import Task, Tag # TaskモデルとTagモデルをインポート
+
+User = get_user_model()
+
+# ==========================================
+# 1. CSVアップロード用フォーム (変更なし)
+# ==========================================
+class CSVUploadForm(forms.Form):
+    file = forms.FileField(label='CSVファイル (列順: 社員番号, メール, 姓, 名)')
+
+
+# ==========================================
+# 2. プロフィール編集用フォーム
+# ==========================================
+class ProfileEditForm(forms.ModelForm):
+    class Meta:
+        model = User
+        # models.py の定義に合わせてフィールドを指定
+        fields = [
+            'last_name', 'first_name', 
+            'last_name_kana', 'first_name_kana', 
+            'email',
+            'department', 'phone_number', 'avatar'
+        ]
+        labels = {
+            'last_name': '姓',
+            'first_name': '名',
+            'last_name_kana': '姓（カナ）',
+            'first_name_kana': '名（カナ）',
+            'department': '所属グループ', # ForeignKeyなのでプルダウンになります
+            'email': 'メールアドレス',
+            'phone_number': '電話番号',
+            'avatar': 'アイコン画像',
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 所属グループのプルダウンで「---------」という表示を「選択してください」に変える
+        self.fields['department'].empty_label = "所属グループを選択してください"
+        
+        # Bootstrapのデザインを適用
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+
 
 class TaskRegisterForm(forms.ModelForm):
     # due_date フィールドを DateTimeInput ウィジェットでオーバーライド

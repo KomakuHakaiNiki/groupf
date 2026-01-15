@@ -82,4 +82,15 @@ urlpatterns = [
     # 上司のダッシュボード画面を表示するためのURL
     path('manager/dashboard/', views.manager_dashboard_view, name='manager_dashboard'),
     path('inbox/', views.my_tasks_view, name='inbox'),
+
+
+    path('management/csv-import/', views.admin_csv_import_page, name='admin_csv_import_page'),  
+    
+    # ★修正: Django標準のビューではなく、自作した 'views.CustomPasswordResetConfirmView' を使う
+    path('reset/<uidb64>/<token>/', 
+         views.CustomPasswordResetConfirmView.as_view(), 
+         name='password_reset_confirm'),
+
+    # ★追加: プロフィール登録画面
+    path('accounts/profile-edit/', views.profile_edit_page, name='profile_edit_page'),
 ]

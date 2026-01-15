@@ -2,8 +2,20 @@
 {% load static %}
 
 {% block head %}
-    {# base.htmlにheadブロックがあれば、そこに追加します #}
     <link rel="stylesheet" href="{% static 'css/your_style_file.css' %}">
+    <style>
+        /* メニュー表示用の簡単なスタイル調整（JSで制御するため） */
+        .action-menu {
+            display: none;
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            z-index: 100;
+            right: 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .manual-list-item { position: relative; }
+    </style>
 {% endblock %}
 
 {% block title %}マニュアル一覧{% endblock %}
@@ -13,9 +25,15 @@
     <div class="manual-controls">
         <nav class="manual-tabs">
             <ul>
-                <li><a href="#" class="active">すべて見る</a></li>
-                <li><a href="#">最近使ったもの</a></li>
-                <li><a href="#">ブックマーク</a></li>
+                <li>
+                    <a href="?tab=all" class="{% if active_tab == 'all' %}active{% endif %}">すべて見る</a>
+                </li>
+                <li>
+                    <a href="?tab=recent" class="{% if active_tab == 'recent' %}active{% endif %}">最近使ったもの</a>
+                </li>
+                <li>
+                    <a href="?tab=bookmark" class="{% if active_tab == 'bookmark' %}active{% endif %}">ブックマーク</a>
+                </li>
             </ul>
         </nav>
         <div class="manual-actions">
@@ -23,69 +41,85 @@
         </div>
     </div>
 
-    <div class="search-wrapper">
+    <!-- 検索フォーム -->
+    <form method="GET" action="{% url 'manual_list' %}" class="search-wrapper">
         <div class="search-bar">
             <i class="fas fa-search search-icon"></i>
-            <input type="text" placeholder="マニュアルを検索">
+            <input type="text" name="q" placeholder="マニュアルを検索" value="{{ request.GET.q }}">
+            <!-- タブの状態も維持して検索する場合 -->
+            <input type="hidden" name="tab" value="{{ active_tab }}">
         </div>
-    </div>
+    </form>
 
     <div class="manual-list-container">
         <div class="manual-list-header">
             <div class="col-manual-name">マニュアル名</div>
-            <div class="col-actions"></div> {# 操作ボタン用の空ヘッダー #}
+            <div class="col-actions"></div> 
             <div class="col-creator">作成者</div>
             <div class="col-created-date">作成日</div>
         </div>
-        <div class="manual-list-body">
-            <div class="manual-list-item">
-                <div class="col-manual-name">
-                    <a href="#">新入社員向けPCセットアップ手順</a>
-                </div>
-                <div class="col-actions">
-                    <button type="button" class="action-btn">・・・</button>
-                    <div class="action-menu">
-                        <a href="#">ブックマーク</a>
-                        <a href="#">お気に入り</a>
-                        <a href="#">ダウンロード</a>
-                    </div>
-                </div>
-                <div class="col-creator">田中 太郎</div>
-                <div class="col-created-date">2023-10-26</div>
-            </div>
 
+        <div class="manual-list-body">
+            {% for manual in manuals %}
             <div class="manual-list-item">
                 <div class="col-manual-name">
-                    <a href="#">経費精算システムの使い方</a>
+                    <!-- 詳細ページへ（閲覧履歴がここで付きます） -->
+                    <a href="{% url 'manual_detail' manual.pk %}">{{ manual.title }}</a>
                 </div>
+                
                 <div class="col-actions">
                     <button type="button" class="action-btn">・・・</button>
                     <div class="action-menu">
-                        <a href="#">ブックマーク</a>
-                        <a href="#">お気に入り</a>
-                        <a href="#">ダウンロード</a>
+                        <!-- ブックマークの切り替え -->
+                        <a href="{% url 'toggle_manual_favorite' manual.pk %}">
+                            {% if request.user in manual.bookmarks.all %}
+                                🔖 ブックマーク解除
+                            {% else %}
+                                📖 ブックマーク登録
+                            {% endif %}
+                        </a>
+                        
+                        <!-- ファイルのダウンロード -->
+                        {% if manual.file %}
+                            <a href="{{ manual.file.url }}" download>ダウンロード</a>
+                        {% endif %}
                     </div>
                 </div>
-                <div class="col-creator">鈴木 花子</div>
-                <div class="col-created-date">2023-10-25</div>
+
+                <div class="col-creator">{{ manual.created_by.last_name }} {{ manual.created_by.first_name }}</div>
+                <div class="col-created-date">{{ manual.created_at|date:"Y/m/d" }}</div>
             </div>
-            
-            <div class="manual-list-item">
-                <div class="col-manual-name">
-                    <a href="#">勤怠管理システムの打刻方法</a>
-                </div>
-                <div class="col-actions">
-                    <button type="button" class="action-btn">・・・</button>
-                    <div class="action-menu">
-                        <a href="#">ブックマーク</a>
-                        <a href="#">お気に入り</a>
-                        <a href="#">ダウンロード</a>
-                    </div>
-                </div>
-                <div class="col-creator">佐藤 次郎</div>
-                <div class="col-created-date">2023-10-22</div>
+            {% empty %}
+            <!-- データがない場合の表示 -->
+            <div style="padding: 40px; text-align: center; color: #888;">
+                該当するマニュアルが見つかりませんでした。
             </div>
+            {% endfor %}
         </div>
     </div>
 </section>
+
+<!-- 三点リーダーメニューを表示するためのスクリプト -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const actionBtns = document.querySelectorAll('.action-btn');
+    
+    actionBtns.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            // すべてのメニューを一旦閉じる
+            document.querySelectorAll('.action-menu').forEach(m => m.style.display = 'none');
+            // クリックした隣のメニューだけ開く
+            const menu = this.nextElementSibling;
+            menu.style.display = 'block';
+        });
+    });
+
+    // 画面のどこかをクリックしたらメニューを閉じる
+    document.addEventListener('click', function() {
+        document.querySelectorAll('.action-menu').forEach(m => m.style.display = 'none');
+    });
+});
+</script>
+
 {% endblock %}

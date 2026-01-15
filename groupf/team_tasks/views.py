@@ -7,6 +7,7 @@ from django.shortcuts import render, redirect, get_object_or_404 # get_object_or
 from .models import Task, Tag,TaskStatusMaster, RoleMaster # Manual
 import google.generativeai as genai # Gemini SDKをインポート
 from django.views.decorators.http import require_POST
+from django.core.mail import send_mail
 
 from .forms import TaskRegisterForm # 作成したフォームをインポート
 from .models import Task, Tag,User # TaskとTagモデルをインポート
@@ -17,16 +18,32 @@ from django.http import JsonResponse
 from django.contrib.auth import logout
 from django.contrib import messages
 from django.conf import settings
-from .models import Task, Tag, Manual
+from .models import Task, Tag, Manual,ViewingHistory
 import google.generativeai as genai
 
 import json
+from django.db.models import Q
 from .forms import TaskRegisterForm
 from datetime import datetime
 from django.contrib.auth.decorators import login_required
 
 import random
 from django.contrib.auth.views import LoginView
+
+
+import csv
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.core.mail import send_mail
+from django.urls import reverse
+from django.contrib.sites.shortcuts import get_current_site
+from .forms import CSVUploadForm # TaskRegisterFormなどの後ろに追加
+from .models import RoleMaster
+from .forms import ProfileEditForm # 追加
+from django.contrib.auth import login
+from django.contrib.auth.views import PasswordResetConfirmView
+
 
 # --- Gemini API設定 (変更なし) ---
 genai.configure(api_key=settings.GEMINI_API_KEY)
@@ -48,9 +65,84 @@ TAG_GENERATION_PROMPT_TEMPLATE = """
 def top_page(request):
     """
     トップページを表示するビュー
+    マネージャーの場合は、部下のタスク状況を集計したダッシュボードを表示する
     """
-    context = {}
-    return render(request, 'index.html', context)
+    
+    # ユーザーの権限コードを取得
+    role_code = request.user.role.code if request.user.role else None
+
+    # --- マネージャー (manager) または 管理者 (admin) の場合 ---
+    if role_code == 'manager' or role_code == 'admin':
+        
+        # 1. 表示対象のメンバーを取得 (自分以外のアクティブなユーザー)
+        # ※必要に応じて department で絞り込むなどしてください
+        members = User.objects.filter(is_active=True).exclude(id=request.user.id)
+        
+        dashboard_data = []
+
+        for member in members:
+            # --- 基本情報 ---
+            # スキル: 完了済みタスクのタグ上位3つを取得
+            skills = [tag.name for tag in member.get_completed_tags()][:3]
+            
+            # 等級: Roleの名前を入れる (例: 一般社員)
+            grade = member.role.name if member.role else "-"
+
+            # --- タスク集計 ---
+            # 完了以外のタスクを取得
+            active_tasks = member.assigned_tasks.exclude(status__code='completed')
+            
+            own_tasks = []     # 自作 (自分が依頼者、または依頼者なし)
+            request_tasks = [] # 依頼 (他人が依頼者)
+            difficulty_counts = {'high': 0, 'mid': 0, 'low': 0}
+
+            for task in active_tasks:
+                # 期限 (YYYY-MM-DD形式文字列に変換)
+                deadline_str = task.due_date.strftime('%Y-%m-%d') if task.due_date else ''
+                
+                # 自作 vs 依頼 の判定
+                if task.requested_by and task.requested_by != member:
+                    request_tasks.append({'deadline': deadline_str})
+                else:
+                    own_tasks.append({'deadline': deadline_str})
+
+                # 難易度の集計 (タグ名に「難易度」が含まれるか判定)
+                task_tags = [t.name for t in task.tags.all()]
+                is_high = any('難易度高' in t or '高' in t for t in task_tags if '難易度' in t)
+                is_mid = any('難易度中' in t or '中' in t for t in task_tags if '難易度' in t)
+                is_low = any('難易度低' in t or '低' in t for t in task_tags if '難易度' in t)
+
+                if is_high: difficulty_counts['high'] += 1
+                elif is_mid: difficulty_counts['mid'] += 1
+                elif is_low: difficulty_counts['low'] += 1
+                else:
+                    difficulty_counts['mid'] += 1 # デフォルト
+
+            # JSに渡すデータ構造を作成
+            dashboard_data.append({
+                'id': member.id,
+                'name': f"{member.last_name} {member.first_name}",
+                'grade': grade,
+                'skills': skills,
+                'tasks': {
+                    'own': own_tasks,
+                    'request': request_tasks,
+                    'difficulty': difficulty_counts
+                }
+            })
+
+        context = {
+            'page_title': 'チームダッシュボード',
+            'members_json': json.dumps(dashboard_data, ensure_ascii=False)
+        }
+        # 提示された index.html を使います
+        return render(request, 'index.html', context)
+    
+    else:
+        # --- 一般社員の場合 ---
+        # 既存の index.html のロジックがあればそれを表示
+        # ここでは仮に空の context を渡しています
+        return render(request, 'index.html', {'page_title': 'マイダッシュボード'})
     
 def task_assign(request):
     context = {}
@@ -384,9 +476,65 @@ def account_logout_view_page(request):
 
 def account_logout_success_page(request):
      return render(request, 'accounts/account_logout_success.html')
+# --- マニュアル一覧 (タブ切り替え対応) ---
+@login_required
 def manual_list(request):
-    context = {} 
+    active_tab = request.GET.get('tab', 'all') # URLの ?tab=... を取得
+    
+    if active_tab == 'recent':
+        # 【閲覧履歴順】自分が最近見た順
+        histories = ViewingHistory.objects.filter(user=request.user).select_related('manual')
+        manuals = [h.manual for h in histories]
+        
+    elif active_tab == 'bookmark':
+        # 【ブックマーク順】自分がお気に入り登録したもの
+        manuals = request.user.bookmarked_manuals.all()
+        
+    else:
+        # 【すべて見る】作成日順（ManualモデルのMetaで決めた順）
+        manuals = Manual.objects.all()
+
+    context = {
+        'manuals': manuals,
+        'active_tab': active_tab,
+        'page_title': 'マニュアル一覧'
+    } 
     return render(request, 'manual/manual_list.html', context)
+
+
+# --- マニュアル詳細 (閲覧時に履歴を記録) ---
+def manual_detail(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    # ログインしていれば閲覧履歴を作成・更新
+    if request.user.is_authenticated:
+        ViewingHistory.objects.update_or_create(
+            user=request.user,
+            manual=manual
+        )
+    
+    context = { 
+        'manual': manual, 
+        'page_title': manual.title, 
+    }
+    return render(request, 'manual/manual_detail.html', context)
+
+
+# --- ブックマークの登録・解除 (エラーが出ていた関数) ---
+@login_required
+def toggle_manual_favorite(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    # bookmarksフィールド（ManyToManyField）を使って切り替え
+    if manual.bookmarks.filter(id=request.user.id).exists():
+        manual.bookmarks.remove(request.user)
+        messages.success(request, f'「{manual.title}」をブックマークから外しました。')
+    else:
+        manual.bookmarks.add(request.user)
+        messages.success(request, f'「{manual.title}」をブックマークしました。')
+    
+    # 元いたページにリダイレクト
+    return redirect(request.META.get('HTTP_REFERER', 'manual_list'))
 def interview_request_page(request):
     context = { 'page_title': '面談依頼' }
     return render(request, 'manual/interview_request.html', context)
@@ -485,6 +633,7 @@ def member_list_view(request):
     context = { 'members': members, 'page_title': 'メンバー一覧' }
     return render(request, 'tasks/member_list.html', context)
 
+ 
 
 # ==========================================================
 # ★★★ ここからが修正対象のビュー関数です ★★★
@@ -762,3 +911,158 @@ def my_tasks_view(request):
     
     # ↓ この return もインデントして関数の中に入れます
     return render(request, 'tasks/inbox.html', context)
+
+@login_required
+def admin_csv_import_page(request):
+    """
+    管理者用：CSV一括登録画面
+    社員番号, メール, 姓, 名 の順で記載されたCSVを読み込む
+    """
+    # 管理者チェック (roleが設定されており、かつcodeが'admin'であるか)
+    # ※ role が NULL の可能性も考慮して安全にアクセス
+    if not request.user.role or request.user.role.code != 'admin':
+        messages.error(request, '管理者権限が必要です。')
+        return redirect('top_page')
+
+    if request.method == 'POST':
+        form = CSVUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            csv_file = request.FILES['file']
+            
+            # テキストモード変換
+            try:
+                decoded_file = csv_file.read().decode('utf-8-sig').splitlines()
+            except UnicodeDecodeError:
+                messages.error(request, 'ファイルの文字コードを読み取れませんでした(UTF-8推奨)。')
+                return redirect('admin_csv_import_page')
+
+            reader = csv.reader(decoded_file)
+            
+            success_count = 0
+            error_count = 0
+            
+            # ★重要: ループの外で「一般社員」ロールを取得しておく (高速化)
+            # もしマスタになければ、この場で作成してしまう (安全策)
+            try:
+                employee_role, _ = RoleMaster.objects.get_or_create(
+                    code='employee', 
+                    defaults={'name': '一般社員'}
+                )
+            except Exception as e:
+                messages.error(request, f'ロールマスタの取得に失敗しました: {e}')
+                return redirect('admin_csv_import_page')
+
+            for row in reader:
+                # CSV形式: [0]社員番号, [1]メール, [2]姓, [3]名
+                if len(row) < 4:
+                    continue
+                
+                emp_num = row[0].strip()
+                email = row[1].strip()
+                last_name = row[2].strip()
+                first_name = row[3].strip()
+
+                # ヘッダー行っぽいものが混ざっていたらスキップ
+                if emp_num == '社員番号' or 'code' in emp_num.lower():
+                    continue
+
+                try:
+                    # ユーザー作成 (employee_numberで判定)
+                    user, created = User.objects.get_or_create(
+                        employee_number=emp_num, 
+                        defaults={
+                            'email': email,
+                            'last_name': last_name,
+                            'first_name': first_name,
+                            'is_active': True,
+                            # ★ここで RoleMaster のオブジェクトをセット
+                            'role': employee_role 
+                        }
+                    )
+                    
+                    if created:
+                        # もしデフォルトでroleが入らなかった場合のための念押し保存
+                        if not user.role:
+                            user.role = employee_role
+                            user.save()
+
+                        # 招待リンク生成
+                        token = default_token_generator.make_token(user)
+                        uid = urlsafe_base64_encode(force_bytes(user.pk))
+                        
+                        domain = get_current_site(request).domain
+                        protocol = 'https' if request.is_secure() else 'http'
+                        
+                        link = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
+                        full_url = f"{protocol}://{domain}{link}"
+
+                        # メール送信
+                        subject = "【プロジェクト管理システム】アカウント招待"
+                        message = f"""
+{last_name} {first_name} さん
+
+プロジェクト管理システムのアカウントが発行されました。
+以下のリンクからパスワードを設定し、利用を開始してください。
+
+■パスワード設定URL
+{full_url}
+                        """
+                        send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
+                        success_count += 1
+                    else:
+                        # 既にユーザーがいる場合
+                        print(f"Skipped: {emp_num} (Already exists)")
+
+                except Exception as e:
+                    print(f"Error importing {emp_num}: {e}")
+                    error_count += 1
+
+            if success_count > 0:
+                messages.success(request, f'{success_count}件の招待メールを送信しました。')
+            elif error_count > 0:
+                messages.warning(request, '登録できたユーザーはありませんでした。エラーログを確認してください。')
+            else:
+                messages.info(request, 'CSVに有効なデータがありませんでした。')
+
+            return redirect('admin_csv_import_page')
+    else:
+        form = CSVUploadForm()
+
+    context = {
+        'page_title': '社員一括登録 (CSV)',
+        'form': form
+    }
+    return render(request, 'management/csv_import.html', context)
+
+# ★1. プロフィール編集画面
+@login_required
+def profile_edit_page(request):
+    if request.method == 'POST':
+        form = ProfileEditForm(request.POST, request.FILES, instance=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'プロフィールを登録しました！ようこそ！')
+            return redirect('top_page') # 登録後はトップページへ
+    else:
+        form = ProfileEditForm(instance=request.user)
+    
+    context = {
+        'page_title': 'プロフィール登録',
+        'form': form
+    }
+    return render(request, 'accounts/profile_edit.html', context)
+
+
+# ★2. パスワード設定完了後に自動ログイン＆リダイレクトするビュー
+class CustomPasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'accounts/password_set.html'
+    
+    def form_valid(self, form):
+        # パスワードを保存
+        user = form.save()
+        
+        # ★ここで自動的にログインさせる
+        login(self.request, user, backend='django.contrib.auth.backends.ModelBackend')
+        
+        # プロフィール登録画面へリダイレクト
+        return redirect('profile_edit_page')
