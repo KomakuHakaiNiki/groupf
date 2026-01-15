@@ -29,7 +29,18 @@
         align-items: center;
         font-size: 3.5rem;
         margin: 0 auto 1rem;
+        /* 画像がはみ出さないように */
+        overflow: hidden; 
+        border: 4px solid rgba(255, 255, 255, 0.3); /* 少し枠線を付けるとおしゃれ */
     }
+
+    /* 追加: 画像を枠いっぱいに表示するスタイル */
+    .profile-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover; /* 画像の比率を保ったままトリミング */
+    }
+
     .profile-name {
         font-size: 1.8rem;
         font-weight: 700;
@@ -128,7 +139,12 @@
         
         <div class="profile-header">
             <div class="profile-avatar">
-                <i class="fas fa-user"></i>
+                {# ★ここを修正: 画像があれば表示、なければアイコン #}
+                {% if user.avatar %}
+                    <img src="{{ user.avatar.url }}" alt="Avatar">
+                {% else %}
+                    <i class="fas fa-user"></i>
+                {% endif %}
             </div>
             <div class="profile-name">
                 {{ user.last_name }} {{ user.first_name }}

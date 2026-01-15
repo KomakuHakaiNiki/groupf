@@ -1,5 +1,16 @@
 {# groupf/tasks/templates/partials/_header.html #}
 {% load static %}
+<style>
+    /* ヘッダー内のアイコン画像を丸くする */
+    .header-avatar-img {
+        width: 40px;  /* icon-circle のサイズに合わせる */
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid #fff; /* 少し枠線を入れると背景に埋もれない */
+    }
+</style>
+
 <header class="app-header">
     <div class="menu-toggle">
         <i class="fas fa-bars"></i>
@@ -16,6 +27,13 @@
         {% comment %} <a href="#"><i class="fas fa-ellipsis-h"></i></a> {% endcomment %}
         {% comment %} <a href="#"><i class="fas fa-plus"></i></a> {% endcomment %}
         <a href="#"><i class="fas fa-search icon-circle"></i></a>
-        <a href="{% url 'account_detail_page' %}"><i class="fas fa-user icon-circle"></i></a>
+        <a href="{% url 'account_detail_page' %}">
+            {# ★ここを修正: 画像があればimg、なければicon #}
+            {% if user.avatar %}
+                <img src="{{ user.avatar.url }}" alt="User" class="header-avatar-img">
+            {% else %}
+                <i class="fas fa-user icon-circle"></i>
+            {% endif %}
+        </a>
     </div>
 </header>

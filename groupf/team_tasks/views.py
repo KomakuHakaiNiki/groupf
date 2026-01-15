@@ -982,7 +982,7 @@ def admin_csv_import_page(request):
 @login_required
 def profile_edit_page(request):
     if request.method == 'POST':
-        form = ProfileEditForm(request.POST, instance=request.user)
+        form = ProfileEditForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
             form.save()
             messages.success(request, 'プロフィールを登録しました！ようこそ！')
