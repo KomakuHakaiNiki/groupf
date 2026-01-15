@@ -40,7 +40,9 @@ from django.urls import reverse
 from django.contrib.sites.shortcuts import get_current_site
 from .forms import CSVUploadForm # TaskRegisterFormなどの後ろに追加
 from .models import RoleMaster
-from .forms import CSVUploadForm
+from .forms import ProfileEditForm # 追加
+from django.contrib.auth import login
+from django.contrib.auth.views import PasswordResetConfirmView
 
 
 # --- Gemini API設定 (変更なし) ---
@@ -975,3 +977,36 @@ def admin_csv_import_page(request):
         'form': form
     }
     return render(request, 'management/csv_import.html', context)
+
+# ★1. プロフィール編集画面
+@login_required
+def profile_edit_page(request):
+    if request.method == 'POST':
+        form = ProfileEditForm(request.POST, instance=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'プロフィールを登録しました！ようこそ！')
+            return redirect('top_page') # 登録後はトップページへ
+    else:
+        form = ProfileEditForm(instance=request.user)
+    
+    context = {
+        'page_title': 'プロフィール登録',
+        'form': form
+    }
+    return render(request, 'accounts/profile_edit.html', context)
+
+
+# ★2. パスワード設定完了後に自動ログイン＆リダイレクトするビュー
+class CustomPasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'accounts/password_set.html'
+    
+    def form_valid(self, form):
+        # パスワードを保存
+        user = form.save()
+        
+        # ★ここで自動的にログインさせる
+        login(self.request, user, backend='django.contrib.auth.backends.ModelBackend')
+        
+        # プロフィール登録画面へリダイレクト
+        return redirect('profile_edit_page')

@@ -135,3 +135,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 GEMINI_API_KEY = "AIzaSyAKxNvON3Y0TO99whY3gi7yJ0WgXg2uWU0"
 AUTH_USER_MODEL = 'team_tasks.User'
 LOGIN_URL = '/login/'
+
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'admin@example.com'
