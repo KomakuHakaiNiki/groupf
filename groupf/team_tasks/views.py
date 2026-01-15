@@ -18,7 +18,7 @@ from django.http import JsonResponse
 from django.contrib.auth import logout
 from django.contrib import messages
 from django.conf import settings
-from .models import Task, Tag, Manual
+from .models import Task, Tag, Manual,ViewingHistory
 import google.generativeai as genai
 
 import json
@@ -476,9 +476,65 @@ def account_logout_view_page(request):
 
 def account_logout_success_page(request):
      return render(request, 'accounts/account_logout_success.html')
+# --- マニュアル一覧 (タブ切り替え対応) ---
+@login_required
 def manual_list(request):
-    context = {} 
+    active_tab = request.GET.get('tab', 'all') # URLの ?tab=... を取得
+    
+    if active_tab == 'recent':
+        # 【閲覧履歴順】自分が最近見た順
+        histories = ViewingHistory.objects.filter(user=request.user).select_related('manual')
+        manuals = [h.manual for h in histories]
+        
+    elif active_tab == 'bookmark':
+        # 【ブックマーク順】自分がお気に入り登録したもの
+        manuals = request.user.bookmarked_manuals.all()
+        
+    else:
+        # 【すべて見る】作成日順（ManualモデルのMetaで決めた順）
+        manuals = Manual.objects.all()
+
+    context = {
+        'manuals': manuals,
+        'active_tab': active_tab,
+        'page_title': 'マニュアル一覧'
+    } 
     return render(request, 'manual/manual_list.html', context)
+
+
+# --- マニュアル詳細 (閲覧時に履歴を記録) ---
+def manual_detail(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    # ログインしていれば閲覧履歴を作成・更新
+    if request.user.is_authenticated:
+        ViewingHistory.objects.update_or_create(
+            user=request.user,
+            manual=manual
+        )
+    
+    context = { 
+        'manual': manual, 
+        'page_title': manual.title, 
+    }
+    return render(request, 'manual/manual_detail.html', context)
+
+
+# --- ブックマークの登録・解除 (エラーが出ていた関数) ---
+@login_required
+def toggle_manual_favorite(request, pk):
+    manual = get_object_or_404(Manual, pk=pk)
+    
+    # bookmarksフィールド（ManyToManyField）を使って切り替え
+    if manual.bookmarks.filter(id=request.user.id).exists():
+        manual.bookmarks.remove(request.user)
+        messages.success(request, f'「{manual.title}」をブックマークから外しました。')
+    else:
+        manual.bookmarks.add(request.user)
+        messages.success(request, f'「{manual.title}」をブックマークしました。')
+    
+    # 元いたページにリダイレクト
+    return redirect(request.META.get('HTTP_REFERER', 'manual_list'))
 def interview_request_page(request):
     context = { 'page_title': '面談依頼' }
     return render(request, 'manual/interview_request.html', context)

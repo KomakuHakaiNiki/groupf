@@ -352,6 +352,7 @@ class Manual(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="作成日時")
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name="承認日時")
+    bookmarks = models.ManyToManyField(User, related_name='bookmarked_manuals', blank=True, verbose_name="ブックマーク")
 
     def __str__(self):
         return self.title
@@ -431,3 +432,21 @@ class Notification(models.Model):
         verbose_name = "通知"
         verbose_name_plural = "通知"
         ordering = ['-created_at']
+class ViewingHistory(models.Model):
+    """
+    マニュアルの閲覧履歴（「最近使ったもの」用）
+    """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="閲覧ユーザー")
+    manual = models.ForeignKey(Manual, on_delete=models.CASCADE, verbose_name="閲覧マニュアル")
+    viewed_at = models.DateTimeField(auto_now=True, verbose_name="最終閲覧日時")
+
+    class Meta:
+        verbose_name = "閲覧履歴"
+        verbose_name_plural = "閲覧履歴"
+        # 1人のユーザーが1つのマニュアルに対して1つの履歴レコードだけ持つようにする
+        unique_together = ('user', 'manual')
+        # 閲覧が新しい順に並べる
+        ordering = ['-viewed_at']
+
+    def __str__(self):
+        return f"{self.user} -> {self.manual} ({self.viewed_at})"
