@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}タスクの返却{% endblock %}
+{% block content %}
+<style>
+    .transfer-form-section {
+        max-width: 600px;
+        margin: 20px auto;
+        padding: 25px 30px;
+        background-color: #fff;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .form-group {
+        margin-bottom: 20px;
+    }
+    .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+        color: #495057;
+    }
+    .form-group input[type="text"],
+    .form-group textarea {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+    }
+    .form-group input[readonly] {
+        background-color: #e9ecef;
+        cursor: not-allowed;
+    }
+    .search-group {
+        display: flex;
+        gap: 10px;
+    }
+    .search-group input {
+        flex-grow: 1;
+    }
+    .search-group .btn-search {
+        padding: 8px 16px;
+        border: 1px solid #6c757d;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+    .btn-submit {
+        width: 100%;
+        padding: 12px;
+        font-size: 1.1em;
+        font-weight: bold;
+        color: #333;
+        background-color: #f0f0f0;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+</style>
+
+<section class="transfer-form-section">
+    <h1 style="text-align: center; margin-bottom: 30px;">タスクの返却</h1>
+
+    <form method="post" action="{% url 'task_transfer_page' task.id %}">
+        {% csrf_token %}
+        
+        {# 完了メッセージでタスク名を使うために、非表示でタスク名を送信 #}
+        <input type="hidden" name="task_title" value="{{ task.title }}">
+
+        <div class="form-group">
+            <label for="task_name">タスク名</label>
+            <input type="text" id="task_name" value="{{ task.title }}" readonly>
+        </div>
+
+        <div class="form-group">
+            <label for="due_date">期限</label>
+            <input type="text" id="due_date" value="{{ task.due_date }}" readonly>
+        </div>
+
+        <div class="form-group">
+            <label for="tags">タグ</label>
+            <input type="text" id="tags" placeholder="{{ task.tags_placeholder }}" readonly>
+        </div>
+
+        <div class="form-group">
+            <label for="reason">返却理由</label>
+            <textarea id="reason" name="reason" rows="3"></textarea>
+        </div>
+
+        <div class="form-group" style="margin-top: 30px;">
+            <button type="submit" class="btn-submit">タスクを返却</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

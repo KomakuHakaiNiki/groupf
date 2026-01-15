@@ -259,9 +259,23 @@ h2 {
     box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
     transform: translateY(-5px); 
 }
-.card-menu-vertical .card-icon { font-size: 60px; margin-bottom: 25px; color: #333; }
-.card-menu-vertical .card-title { margin: 0 0 15px 0; font-size: 1.8em; font-weight: 500; }
-.card-menu-vertical .card-description { margin: 0; color: #888; font-size: 1em; }
+.card-menu-vertical .card-icon { 
+    font-size: 60px; 
+    margin-bottom: 25px; 
+    color: #333; 
+}
+
+.card-menu-vertical .card-title { 
+    margin: 0 0 15px 0; 
+    font-size: 1.8em; 
+    font-weight: 500; 
+}
+
+.card-menu-vertical .card-description { 
+    margin: 0; 
+    color: #888; 
+    font-size: 1em; 
+}
 
 .card-menu-horizontal { 
     display: flex; 
@@ -279,9 +293,23 @@ h2 {
     box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
     transform: translateY(-5px); 
 }
-.card-menu-horizontal .card-icon { font-size: 60px; color: #333; margin-right: 30px; }
-.card-menu-horizontal .card-title { margin: 0 0 8px 0; font-size: 1.8em; font-weight: 500; }
-.card-menu-horizontal .card-description { margin: 0; color: #888; font-size: 1em; }
+.card-menu-horizontal .card-icon { 
+    font-size: 60px; 
+    color: #333; 
+    margin-right: 30px; 
+}
+
+.card-menu-horizontal .card-title { 
+    margin: 0 0 8px 0; 
+    font-size: 1.8em; 
+    font-weight: 500; 
+}
+
+.card-menu-horizontal .card-description { 
+    margin: 0; 
+    color: #888; 
+    font-size: 1em; 
+}
 
 /* --- タスクボード (カンバン) --- */
 .task-board-header { 
@@ -290,6 +318,7 @@ h2 {
     align-items: center; 
     margin-bottom: 20px; 
 }
+
 .kanban-board { 
     display: flex; 
     gap: 20px; 
@@ -297,6 +326,7 @@ h2 {
     padding-bottom: 15px; 
     min-height: calc(100vh - 180px); 
 }
+
 .kanban-column { 
     flex: 0 0 300px; 
     display: flex; 
@@ -304,6 +334,7 @@ h2 {
     background-color: #f4f7f6; 
     border-radius: 8px; 
 }
+
 .column-header { 
     padding: 12px 15px; 
     font-size: 1.1em; 
@@ -313,6 +344,7 @@ h2 {
     border-top-right-radius: 8px; 
     text-align: center; 
 }
+
 .header-todo { 
     background-color: #6c757d; 
 }
@@ -391,7 +423,9 @@ h2 {
     text-decoration: none; 
     color: #333; padding: 8px 16px; border: 1px solid #ccc; 
     background-color: #f8f9fa; 
-    border-radius: 4px; font-size: 0.95em; transition: all 0.2s ease; 
+    border-radius: 4px; 
+    font-size: 0.95em; 
+    transition: all 0.2s ease; 
 }
 
 .manual-tabs a.active { 
@@ -435,7 +469,9 @@ h2 {
 .manual-list-header, .manual-list-item {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 1.5fr) minmax(0, 1fr) auto;
-    gap: 20px; align-items: center; padding: 15px 20px; 
+    gap: 20px; 
+    align-items: center; 
+    padding: 15px 20px; 
 }
 
 .manual-list-header { 
@@ -557,28 +593,92 @@ h2 {
     margin-bottom: 1.75rem; 
 }
 
-.form-group label { display: block; font-weight: 500; margin-bottom: 0.5rem; color: #495057; }
+.form-group label { 
+    display: block; 
+    font-weight: 500; 
+    margin-bottom: 0.5rem; 
+    color: #495057; 
+}
 
 .interview-form-section input[type="text"],
 .interview-form-section textarea,
 #manual_description {
-    width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 1rem;
+    width: 100%; 
+    padding: 10px 12px; 
+    border: 1px solid #ced4da; 
+    border-radius: 4px; 
+    font-size: 1rem;
 }
 
-.input-with-button { display: flex; gap: 10px; }
-.search-input-wrapper { position: relative; flex-grow: 1; }
-.search-input-wrapper .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6c757d; }
-.search-input-wrapper input[type="text"] { padding-left: 35px; }
+.input-with-button { 
+    display: flex; 
+    gap: 10px; 
+}
 
-.submit-container, .submit-button-container { text-align: center; margin-top: 2.5rem; }
+.search-input-wrapper { 
+    position: relative; 
+    flex-grow: 1; 
+}
+
+.search-input-wrapper .search-icon { 
+    position: absolute; 
+    left: 12px; 
+    top: 50%; 
+    transform: translateY(-50%); 
+    color: #6c757d; 
+}
+
+.search-input-wrapper input[type="text"] { 
+    padding-left: 35px; 
+}
+
+.submit-container, .submit-button-container { 
+    text-align: center; 
+    margin-top: 2.5rem; 
+}
+
 .btn-submit, .submit-btn {
-    width: 100%; max-width: 400px; padding: 0.8rem 1rem; font-size: 1.1rem;
-    font-weight: 500; color: #fff; background-color: #0d6efd; border: none; border-radius: 6px; cursor: pointer;
+    width: 100%;
+    max-width: 400px; 
+    padding: 0.8rem 1rem; 
+    font-size: 1.1rem;
+    font-weight: 500; 
+    color: #fff; 
+    background-color: #0d6efd; 
+    border: none; 
+    border-radius: 6px; 
+    cursor: pointer;
 }
-.submit-btn { background-color: #fff; color: #333; border: 1px solid #333; }
-.submit-btn:hover { background-color: #333; color: #fff; }
+
+.submit-btn { 
+    background-color: #fff; 
+    color: #333; 
+    border: 1px solid #333; 
+}
+
+.submit-btn:hover { 
+    background-color: #333; 
+    color: #fff; 
+}
 
 /* ファイル入力 */
-.file-input-wrapper { display: flex; }
-#file_name_display { flex-grow: 1; border: 1px solid #ced4da; background-color: #e9ecef; padding: 0.5rem 0.75rem; border-radius: 4px 0 0 4px; border-right: none; }
-.btn-browse { border: 1px solid #ced4da; background-color: #f8f9fa; border-radius: 0 4px 4px 0; padding: 0.5rem 1rem; cursor: pointer; }
+.file-input-wrapper { 
+    display: flex; 
+}
+
+#file_name_display { 
+    flex-grow: 1; 
+    border: 1px solid #ced4da; 
+    background-color: #e9ecef; 
+    padding: 0.5rem 0.75rem; 
+    border-radius: 4px 0 0 4px; 
+    border-right: none; 
+}
+
+.btn-browse { 
+    border: 1px solid #ced4da; 
+    background-color: #f8f9fa; 
+    border-radius: 0 4px 4px 0; 
+    padding: 0.5rem 1rem; 
+    cursor: pointer; 
+}
