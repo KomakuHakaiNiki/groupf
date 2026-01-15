@@ -52,7 +52,7 @@ class ConsultationStatusMaster(models.Model):
     class Meta:
         verbose_name = "相談状態マスタ"
         verbose_name_plural = "相談状態マスタ"
-
+ 
 
 
 # 4. マニュアル状態マスタ (Manual.status)
@@ -347,6 +347,7 @@ class Manual(models.Model):
     # ★修正: CHOICESをForeignKeyに変更
     status = models.ForeignKey(ManualStatusMaster, on_delete=models.PROTECT, null=True, verbose_name="状態")
     visibility = models.ForeignKey(ManualVisibilityMaster, on_delete=models.PROTECT, null=True, verbose_name="公開範囲")
+    is_deleted = models.BooleanField(default=False, verbose_name="論理削除")
     
     created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_manuals', verbose_name="作成者")
     approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_manuals', verbose_name="承認者")
