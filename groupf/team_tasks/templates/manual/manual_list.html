@@ -1,13 +1,9 @@
 {% extends 'base.html' %}
 {% load static %}
-
 {% block head %}
-    {# base.htmlにheadブロックがあれば、そこに追加します #}
     <link rel="stylesheet" href="{% static 'css/your_style_file.css' %}">
 {% endblock %}
-
 {% block title %}マニュアル一覧{% endblock %}
-
 {% block content %}
 <section class="manual-page">
     <div class="manual-controls">
@@ -33,7 +29,7 @@
     <div class="manual-list-container">
         <div class="manual-list-header">
             <div class="col-manual-name">マニュアル名</div>
-            <div class="col-actions"></div> {# 操作ボタン用の空ヘッダー #}
+            <div class="col-actions"></div> 
             <div class="col-creator">作成者</div>
             <div class="col-created-date">作成日</div>
         </div>
