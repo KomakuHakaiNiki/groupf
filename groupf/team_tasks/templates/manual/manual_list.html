@@ -73,9 +73,9 @@
                         <!-- ブックマークの切り替え -->
                         <a href="{% url 'toggle_manual_favorite' manual.pk %}">
                             {% if request.user in manual.bookmarks.all %}
-                                🔖 ブックマーク解除
+                                ブックマーク解除
                             {% else %}
-                                📖 ブックマーク登録
+                                ブックマーク登録
                             {% endif %}
                         </a>
                         

@@ -9,6 +9,9 @@ from .models import (
     Notification, NotificationTypeMaster
 )
 
+from django.contrib import admin
+from .models import Manual
+
 # --- マスタテーブルの登録 ---
 @admin.register(RoleMaster)
 class RoleMasterAdmin(admin.ModelAdmin):
@@ -46,3 +49,16 @@ class DepartmentAdmin(admin.ModelAdmin):
 class TagAdmin(admin.ModelAdmin):
     list_display = ('name',)
     search_fields = ('name',)
+
+@admin.register(Manual)
+class ManualAdmin(admin.ModelAdmin):
+    list_display = (
+        'title',
+        'created_by',
+        'status',
+        'visibility',
+        'is_deleted',
+        'created_at',
+    )
+    list_filter = ('status', 'visibility', 'is_deleted')
+    search_fields = ('title', 'created_by__last_name')

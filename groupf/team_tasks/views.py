@@ -43,7 +43,17 @@ from .models import RoleMaster
 from .forms import ProfileEditForm # 追加
 from django.contrib.auth import login
 from django.contrib.auth.views import PasswordResetConfirmView
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 
+from .models import (
+    Manual,
+    ManualStatusMaster,
+    ManualVisibilityMaster,
+)
+
+from .forms import ManualCreateForm
 
 # --- Gemini API設定 (変更なし) ---
 genai.configure(api_key=settings.GEMINI_API_KEY)
@@ -1066,3 +1076,81 @@ class CustomPasswordResetConfirmView(PasswordResetConfirmView):
         
         # プロフィール登録画面へリダイレクト
         return redirect('profile_edit_page')
+    
+    # =========================
+# 一覧（公開中のみ）
+# =========================
+@login_required
+def manual_list_view(request):
+    manuals = Manual.objects.filter(
+        status__code='approved',
+        is_deleted=False
+    )
+
+    return render(request, 'manual/list.html', {
+        'manuals': manuals
+    })
+
+
+# =========================
+# 投稿
+# =========================
+@login_required
+def manual_create_view(request):
+    if request.method == 'POST':
+        form = ManualCreateForm(request.POST, request.FILES)
+        if form.is_valid():
+            manual = form.save(commit=False)
+            manual.created_by = request.user
+
+            # manager以上なら即公開
+            if request.user.role.code in ['admin', 'manager']:
+                manual.status = ManualStatusMaster.objects.get(code='approved')
+                manual.approved_at = timezone.now()
+                manual.approved_by = request.user
+            else:
+                manual.status = ManualStatusMaster.objects.get(code='pending')
+
+            manual.save()
+            form.save_m2m()
+            return redirect('manual_list')
+    else:
+        form = ManualCreateForm()
+
+    return render(request, 'manual/create.html', {
+        'form': form
+    })
+
+
+# =========================
+# 承認待ち一覧（manager以上）
+# =========================
+@login_required
+def manual_pending_list_view(request):
+    if request.user.role.code not in ['admin', 'manager']:
+        return redirect('manual_list')
+
+    manuals = Manual.objects.filter(
+        status__code='pending',
+        is_deleted=False
+    )
+
+    return render(request, 'manual/pending_list.html', {
+        'manuals': manuals
+    })
+
+
+# =========================
+# 詳細
+# =========================
+@login_required
+def manual_detail_view(request, pk):
+    manual = get_object_or_404(
+        Manual,
+        pk=pk,
+        is_deleted=False
+    )
+
+    return render(request, 'manual/manual_detail.html', {
+        'manual': manual
+    })

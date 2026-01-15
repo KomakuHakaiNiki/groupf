@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from .models import Task, Tag # TaskモデルとTagモデルをインポート
+from .models import Manual
 
 User = get_user_model()
 
@@ -100,5 +101,9 @@ class LoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={'placeholder': 'パスワードを入力'})
     )
 
+class ManualCreateForm(forms.ModelForm):
 
-    
+    class Meta:
+        model = Manual
+        fields = ['title', 'description', 'file']
+

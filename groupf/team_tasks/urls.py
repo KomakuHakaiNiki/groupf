@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from django.contrib.auth import views as auth_views # 追加
 from team_tasks.views import CustomLoginView
+
 #app_name = 'tasks'
 
 urlpatterns = [
@@ -93,4 +94,10 @@ urlpatterns = [
 
     # ★追加: プロフィール登録画面
     path('accounts/profile-edit/', views.profile_edit_page, name='profile_edit_page'),
+
+    path('manuals/favorite/<int:pk>/', views.toggle_manual_favorite, name='toggle_manual_favorite'),
+    path('manuals/', views.manual_list_view, name='manual_list'),
+    path('manuals/create/', views.manual_create_view, name='manual_create_view'),
+    path('manuals/pending/', views.manual_pending_list_view, name='manual_pending_list'),
+    path('manuals/<int:pk>/', views.manual_detail_view, name='manual_detail'),
 ]
