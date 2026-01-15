@@ -53,6 +53,8 @@ class ConsultationStatusMaster(models.Model):
         verbose_name = "相談状態マスタ"
         verbose_name_plural = "相談状態マスタ"
 
+
+
 # 4. マニュアル状態マスタ (Manual.status)
 class ManualStatusMaster(models.Model):
     """
