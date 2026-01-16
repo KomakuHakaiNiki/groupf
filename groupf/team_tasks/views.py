@@ -1154,3 +1154,22 @@ def manual_detail_view(request, pk):
     return render(request, 'manual/manual_detail.html', {
         'manual': manual
     })
+
+# =========================
+# 完了タスク一覧画面
+# =========================
+@login_required
+def completed_task_list_view(request):
+    """
+    完了したタスクを一覧表示する（2列カード形式）
+    """
+    # ステータスコードが 'completed' のタスクを取得
+    # モデルの構成に合わせて Task.objects.filter を実行
+    completed_tasks = Task.objects.filter(
+        status__code='completed'
+    ).order_by('-id') 
+
+    return render(request, 'tasks/completed_task_list.html', {
+        'page_title': '完了タスク一覧',
+        'completed_tasks': completed_tasks,
+    })

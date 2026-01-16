@@ -100,4 +100,5 @@ urlpatterns = [
     path('manuals/create/', views.manual_create_view, name='manual_create_view'),
     path('manuals/pending/', views.manual_pending_list_view, name='manual_pending_list'),
     path('manuals/<int:pk>/', views.manual_detail_view, name='manual_detail'),
+    path('completed-tasks/', views.completed_task_list_view, name='completed_task_list'),
 ]
