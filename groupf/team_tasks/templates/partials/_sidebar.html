@@ -22,11 +22,12 @@
             {# adminもmanagerの機能を使えるようにする場合 #}
             {% if user.role.code == 'employee'%}
                 <h3>部下</h3>
-                <li><a href="#">ホーム</a></li>
+                <li><a href="{% url 'top_page' %}">ホーム</a></li>
                 <li><a href="{% url 'my_tasks_page' %}">Myタスク</a></li>
                 <li><a href="{% url 'inbox' %}">インボックス</a></li>
                 <li><a href="{% url 'manual_list' %}">マニュアル</a></li>
                 <li><a href="{% url 'initial_login_page' %}">初回ログイン</a></li>
+                <li><a href="{% url 'completed_task_list' %} ">完了タスク一覧</a></li>
             {% endif %}    
 
         </ul>
