@@ -1,0 +1,10 @@
+# .gitignore の内容例
+venv/
+env/
+# その他の除外ファイル
+__pycache__/
+*.pyc
+*.log
+db.sqlite3
+.env
+.vscode/
